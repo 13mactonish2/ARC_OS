@@ -51,7 +51,7 @@ const FAMS: Record<string, FamCfg> = {
   },
   sql: {
     com: ['--[^\\n]*', '/\\*[\\s\\S]*?\\*/'],
-    str: "'(?:''|[^'])*'|\"(?:\"\"|[^"])*\"",
+    str: "'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"",
     kw: ['SELECT', 'FROM', 'WHERE', 'INSERT', 'INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE', 'CREATE', 'TABLE', 'DROP', 'ALTER', 'JOIN', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'ON', 'GROUP', 'BY', 'ORDER', 'HAVING', 'LIMIT', 'OFFSET', 'AS', 'AND', 'OR', 'NOT', 'NULL', 'PRIMARY', 'KEY', 'FOREIGN', 'REFERENCES', 'DEFAULT', 'UNIQUE', 'INDEX', 'VIEW', 'DISTINCT', 'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'CASE', 'WHEN', 'THEN', 'END', 'COMMIT', 'ROLLBACK', 'BEGIN', 'TRANSACTION', 'IF', 'EXISTS', 'INTEGER', 'VARCHAR', 'TEXT', 'SERIAL', 'BOOLEAN', 'DATE', 'TIMESTAMP', 'DBMS_OUTPUT', 'PUT_LINE', 'DECLARE', 'PROCEDURE', 'FUNCTION', 'EXEC'],
   },
   html: {
