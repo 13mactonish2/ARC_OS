@@ -133,11 +133,11 @@ export function transformTs(src: string): string {
     let out = kept.join('\n')
     out = out.replace(/\bexport\s+default\s+/g, '').replace(/\bexport\s+/g, '').replace(/\bdeclare\s+/g, '')
     out = out.replace(/\s+as\s+const\b/g, '')
-    out = out.replace(/\s+as\s+[A-Za-z_$][\w$$.]*(?:<[^>()]*>)?(?:\[\])*/g, '')
+    out = out.replace(/\s+as\s+[A-Za-z_$][\w$.]*(?:<[^>()]*>)?(?:\[\])*/g, '')
     // return annotations: ): string => {   →   ) => {
-    out = out.replace(/\)\s*:\s*[A-Za-z_$][\w$$.<>]*(?:\[\])*(?=\s*(?:=>|\{))/g, ')')
+    out = out.replace(/\)\s*:\s*[A-Za-z_$][\w$.<>]*(?:\[\])*(?=\s*(?:=>|\{))/g, ')')
     // parameter annotations: (name: string[, …])
-    out = out.replace(/([(,]\s*)[A-Za-z_$][\w$]*\??\s*:\s*[A-Za-z_$][\w$$.<[\]|]*(?=\s*[),])/g, '$1')
+    out = out.replace(/([(,]\s*)[A-Za-z_$][\w$]*\??\s*:\s*[A-Za-z_$][\w$.<>[\]|]*(?=\s*[),])/g, '$1')
     // variable annotations: const x: number = …
     out = out.replace(/((?:const|let|var)\s+[A-Za-z_$][\w$]*)\s*:\s*[^=\n]+?(?=\s*=)/g, '$1')
     // class field modifiers
