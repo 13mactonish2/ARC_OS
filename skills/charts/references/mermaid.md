@@ -184,7 +184,7 @@ mmdc -i diagram.mmd -o diagram.png --configFile mermaid-config.json
 
 ### Method 3: Online Preview
 
-Paste code at ermaid.live](https://mermaid.live) for instant preview and export.
+Paste code at [mermaid.live](https://mermaid.live) for instant preview and export.
 
 ---
 
