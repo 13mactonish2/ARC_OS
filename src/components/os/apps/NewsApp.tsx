@@ -49,7 +49,7 @@ function timeAgo(pubDate: string): string {
   if (mins < 60) return `${mins}m ago`
   const hrs = Math.round(mins / 60)
   if (hrs < 24) return `${hrs}h ago`
-  const days = Math.round(hrs / 60 / 24)
+  const days = Math.round(hrs / 24)
   return days < 7 ? `${days}d ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 }
 
