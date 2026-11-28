@@ -712,7 +712,7 @@ function toolStub(tool: string): DistroLine[] {
     ],
     john: ['John the Ripper 1.9.0-jumbo-1 [linux-amd64 SSE2]', 'Usage: john [OPTIONS] [PASSWORD-FILES]', '--wordlist=FILE   --rules   --format=NAME', '(training stub — no cracking performed here)'],
     hashcat: ['hashcat (v6.2.6) starting in benchmark mode (training)', 'Hash.Mode: 0 (MD5)', 'Speed.#1.........:  1234.5 MH/s (simulated)', 'Use `hashcat -h` to explore all options.'],
-    hydra: ['Hydra v9.5 (c) 2023 by van Hauser — training stub', 'Syntax: hydra [-l login|-L file] [-p pass|-P file] ost] [service]', 'Simulated output only — nothing is launched against real hosts.'],
+    hydra: ['Hydra v9.5 (c) 2023 by van Hauser — training stub', 'Syntax: hydra [-l login|-L file] [-p pass|-P file] [host] [service]', 'Simulated output only — nothing is launched against real hosts.'],
     nikto: ['- Nikto v2.5.0 — training stub', 'Usage: nikto -h <host> -p <ports>', 'Simulated: scan would enumerate server banner, interesting files, misconfigurations.'],
     gobuster: ['Gobuster v3.6.0 — training stub', 'Usage: gobuster dir -u http://target -w wordlist.txt', 'Simulated only.'],
     sqlmap: ['sqlmap 1.8.2 — training stub', 'Usage: sqlmap -u "http://target/page?id=1" --batch', 'Simulated: parameters would be tested for injection (training only).'],
