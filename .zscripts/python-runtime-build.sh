@@ -57,9 +57,7 @@ install_requirements() {
     if [ -d "$target_dir/bin" ]; then
         for script in "$target_dir"/bin/*; do
             [ -f "$script" ] || continue
-            perl -0pi -e 's/\A#![^
-]*python[^
-]*\n/#!\/usr\/bin\/env python\n/' "$script"
+            perl -0pi -e 's/\u005cA#![^\n]*python[^\u005cn]*\u005cn/#!\u005c/usr\u005c/bin\u005c/env python\u005cn/' "$script"
         done
     fi
 }
