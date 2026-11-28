@@ -500,12 +500,12 @@ public class Main {
 
     @GetMapping("/api/hello")
     public static String hello() {
-        return "{\\\"message\\\": \\\"Hello from Spring Boot 🍃\\\"}";
+        return "{\\"message\\": \\"Hello from Spring Boot 🍃\\"}";
     }
 
     @GetMapping("/api/health")
     public static String health() {
-        return "{\\\"status\\\": \\\"UP\\\"}";
+        return "{\\"status\\": \\"UP\\"}";
     }
 
     public static void main(String[] args) throws Exception {
