@@ -1,9 +1,1 @@
-L1-backslash-n: x
-y
-L2-double-backslash-n: x\ny
-L3-backslash-A: x\Ay
-L4-backslash-slash: x\/y
-L5-backslash-t: x	y
-L6-double-backslash-t: x\ty
-L7-double-backslash: x\\y
-L8-plain: end
+TARGET-LINE:            perl -0pi -e 's/\\A#![^[\\n]*python[^\\n]*\\n/#!\\/usr\\/bin\\/env python\\n/' \"$script\"
