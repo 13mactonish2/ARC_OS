@@ -18,10 +18,6 @@ Every update to the OS is documented here, grouped by area — **apps · UI · O
 - **Apps / logic** — streaming-style autoplay: when the queue reaches its end, the radio chain automatically appends a fresh page of similar tracks and keeps playing, so the music never stops.
 - **Unchanged on purpose** — the Windows-Phone-8 METRO tile home is exactly the same, and the YouTube Music-powered backend (real-time search, full-length songs, official artist verification, live view/like counts) is untouched. No third-party music branding appears anywhere in the app.
 
-
-### Enna ED/tor Enhanced 
-- **Apps** - the UI upgrade and Photolab Enhanced.
-- **Logic** - Photolab APIs for photo editing 
 ---
 
 ## Features

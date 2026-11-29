@@ -1,0 +1,9 @@
+[comm-service] Installing dependencies...
+bun install v1.3.14 (0d9b296a)
+
++ socket.io@4.8.4
+
+21 packages installed [78.00ms]
+[comm-service] Running bun run dev...
+$ bun --hot index.ts
+comm-service listening on :3005 (call signaling + chat relay)

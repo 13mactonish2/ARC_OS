@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#09090b" />
+<title>REDSEC — Remote Unlock</title>
+<style>
+  /* REDSEC dark theme — matches the showcase site (#09090b bg, rose #e11d48 accent) */
+  :root {
+    --bg: #09090b;
+    --panel: #12161f;
+    --panel-2: #1a2133;
+    --line: rgba(255, 255, 255, 0.09);
+    --txt: #e2e8f0;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --rose: #e11d48;
+    --rose-2: #fb7185;
+    --emerald: #10b981;
+    --emerald-2: #34d399;
+    --amber: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    background-image: radial-gradient(1200px 500px at 50% -10%, rgba(225, 29, 72, 0.09), transparent 60%);
+    color: var(--txt);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 14px calc(20px + env(safe-area-inset-bottom));
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    width: 100%;
+    max-width: 26rem;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    padding: 22px 18px calc(18px + env(safe-area-inset-bottom) / 2);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header { display: flex; align-items: center; gap: 10px; }
+  .shield {
+    width: 40px; height: 40px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px;
+    background: rgba(225, 29, 72, 0.14);
+    border: 1px solid rgba(225, 29, 72, 0.35);
+    color: var(--rose-2);
+  }
+  .titles { flex: 1; min-width: 0; }
+  .titles h1 { font-size: 15px; font-weight: 800; letter-spacing: 0.14em; }
+  .titles p { font-size: 11px; color: var(--dim); margin-top: 2px; letter-spacing: 0.04em; }
+  /* live status dot */
+  .dot { position: relative; width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--emerald); }
+  .dot::after {
+    content: ""; position: absolute; inset: -4px; border-radius: 50%;
+    border: 2px solid var(--emerald); opacity: 0.5; animation: ping 1.6s ease-out infinite;
+  }
+  .dot.ok { background: var(--emerald); }
+  .dot.bad { background: var(--rose); }
+  .dot.bad::after { border-color: var(--rose); }
+  .dot.dead { background: var(--dim); }
+  .dot.dead::after { animation: none; opacity: 0; }
+  @keyframes ping { 0% { transform: scale(0.5); opacity: 0.7; } 80%, 100% { transform: scale(1.5); opacity: 0; } }
+
+  section { display: none; flex-direction: column; gap: 14px; }
+  section.on { display: flex; }
+
+  /* dead session */
+  .deadwrap { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 18px 6px 6px; }
+  .deadwrap .biglock {
+    width: 64px; height: 64px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(148, 163, 184, 0.1); border: 1px solid var(--line); color: var(--muted);
+  }
+  .deadwrap h2 { font-size: 16px; }
+  .deadwrap p { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .deadwrap code { color: var(--rose-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+  /* the 6-digit code */
+  .codebox {
+    background: #0b0e15;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 12px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.08s ease, border-color 0.15s ease;
+  }
+  .codebox:active { transform: scale(0.985); border-color: rgba(16, 185, 129, 0.5); }
+  .code {
+    font-size: 46px; font-weight: 800; line-height: 1;
+    letter-spacing: 0.12em;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    text-shadow: 0 0 26px rgba(16, 185, 129, 0.35);
+    white-space: nowrap;
+  }
+  .code .gap { display: inline-block; width: 0.45em; }
+  .codehint { margin-top: 10px; font-size: 11.5px; color: var(--dim); letter-spacing: 0.03em; }
+  .copied { margin-top: 8px; font-size: 11.5px; color: var(--emerald-2); font-weight: 700; min-height: 14px; transition: opacity 0.3s; }
+
+  /* option cards */
+  .opts { display: flex; flex-direction: column; gap: 10px; }
+  .opt {
+    display: flex; align-items: center; gap: 12px;
+    width: 100%; min-height: 60px;
+    padding: 10px 14px;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    color: var(--txt);
+    cursor: pointer;
+    font: inherit;
+    transition: background 0.15s ease, transform 0.08s ease;
+  }
+  .opt:active { transform: scale(0.985); }
+  .opt .ic {
+    width: 40px; height: 40px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 11px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: var(--emerald-2);
+  }
+  .opt .tx { flex: 1; min-width: 0; }
+  .opt .tx b { display: block; font-size: 14px; font-weight: 700; }
+  .opt .tx span { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; line-height: 1.35; }
+  .opt.danger .ic { background: rgba(225, 29, 72, 0.12); border-color: rgba(225, 29, 72, 0.35); color: var(--rose-2); }
+  .opt.danger b { color: var(--rose-2); }
+  .opt.ghosted { opacity: 0.55; }
+
+  /* reveal view */
+  .revlabel { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: var(--dim); text-transform: uppercase; }
+  .passwrap {
+    background: #0b0e15;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 14px;
+    padding: 18px 14px;
+    text-align: center;
+    word-break: break-all;
+  }
+  .pass {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 24px; font-weight: 700; color: var(--emerald-2);
+    letter-spacing: 0.06em;
+  }
+  .pass.none { font-size: 15px; color: var(--muted); letter-spacing: 0; }
+  .bartrack { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .barfill { height: 100%; width: 100%; border-radius: 99px; background: var(--emerald); transform-origin: left; }
+  .barfill.run { animation: shrink 10s linear forwards; }
+  @keyframes shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  .revmeta { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+  .revmeta b { color: var(--amber); font-variant-numeric: tabular-nums; }
+  .autonote {
+    display: none;
+    font-size: 12px; font-weight: 700; color: var(--emerald-2);
+    text-align: center; padding: 8px;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    background: rgba(16, 185, 129, 0.08);
+    border-radius: 10px;
+  }
+  .autonote.on { display: block; }
+  .backbtn {
+    min-height: 48px; border-radius: 12px;
+    background: transparent; border: 1px solid var(--line);
+    color: var(--muted); font: inherit; font-size: 13px; font-weight: 600;
+    cursor: pointer;
+  }
+  .backbtn:active { background: rgba(255, 255, 255, 0.05); }
+
+  /* armed view */
+  .armed {
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;
+    padding: 16px 8px 4px;
+  }
+  .armed .ic {
+    width: 58px; height: 58px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(225, 29, 72, 0.14);
+    border: 1px solid rgba(225, 29, 72, 0.45);
+    color: var(--rose-2);
+    animation: throb 1.2s ease-in-out infinite;
+  }
+  @keyframes throb { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+  .armed h2 { font-size: 16px; color: var(--rose-2); }
+  .armed p { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+  /* status line */
+  .status {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted);
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+    min-height: 30px;
+  }
+  .status em { font-style: normal; flex: 1; }
+  .status em.ok { color: var(--emerald-2); font-weight: 700; }
+  .status em.bad { color: var(--rose-2); font-weight: 700; }
+
+  /* confirm sheet */
+  .sheet-back {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0, 0, 0, 0.66);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 14px;
+  }
+  .sheet-back.on { display: flex; }
+  .sheet {
+    width: 100%; max-width: 26rem;
+    background: var(--panel-2);
+    border: 1px solid rgba(225, 29, 72, 0.3);
+    border-radius: 18px;
+    padding: 18px 16px calc(16px + env(safe-area-inset-bottom) / 2);
+    display: flex; flex-direction: column; gap: 12px;
+    animation: up 0.18s ease;
+  }
+  @keyframes up { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .sheet h2 { font-size: 16px; display: flex; align-items: center; gap: 8px; color: var(--rose-2); }
+  .sheet p { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+  .sheet .row { display: flex; gap: 10px; margin-top: 4px; }
+  .sheet button {
+    flex: 1; min-height: 50px; border-radius: 13px;
+    font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--line); background: transparent; color: var(--txt);
+  }
+  .sheet .erase { background: var(--rose); border-color: var(--rose); color: #fff; }
+  .sheet .erase:active { filter: brightness(1.12); }
+  svg { display: block; }
+</style>
+</head>
+<body>
+  <main class="card" role="main">
+    <header>
+      <div class="shield" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <div class="titles">
+        <h1>REMOTE UNLOCK</h1>
+        <p>REDSEC OS v5.0 &mdash; lock screen pairing</p>
+      </div>
+      <span id="dot" class="dot" role="img" aria-label="connection status"></span>
+    </header>
+
+    <!-- dead / expired session -->
+    <section id="view-dead">
+      <div class="deadwrap">
+        <div class="biglock" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h2>Session expired</h2>
+        <p>Run <code>lock</code> again on the PC&rsquo;s lock screen terminal to get a fresh QR code, then scan it.</p>
+      </div>
+    </section>
+
+    <!-- active session -->
+    <section id="view-main">
+      <div class="codebox" id="codebox" role="button" tabindex="0" aria-label="Copy the 6-digit code">
+        <div class="code" id="code">&mdash; &mdash; &mdash;</div>
+        <div class="codehint">Type this code on your PC&rsquo;s lock screen terminal to unlock</div>
+        <div class="copied" id="copied"></div>
+      </div>
+
+      <div class="opts">
+        <button class="opt" id="btn-show-pass" type="button">
+          <span class="ic" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+          </span>
+          <span class="tx"><b>Show Password</b><span>Reveal the PC&rsquo;s password here for 10 seconds</span></span>
+        </button>
+        <button class="opt danger" id="btn-factory" type="button">
+          <span class="ic" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          </span>
+          <span class="tx"><b>Factory Reset</b><span>Remotely wipe the PC &mdash; erases everything</span></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- password reveal -->
+    <section id="view-reveal">
+      <div class="revlabel">PC password</div>
+      <div class="passwrap"><span class="pass" id="pass">&bull;&bull;&bull;</span></div>
+      <div class="bartrack" aria-hidden="true"><div class="barfill" id="bar"></div></div>
+      <div class="revmeta"><span>Auto-locks when the bar empties</span><b id="count">10s</b></div>
+      <div class="autonote" id="autonote">Auto-locked &mdash; password hidden again</div>
+      <button class="opt danger" id="btn-factory2" type="button">
+        <span class="ic" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        </span>
+        <span class="tx"><b>Factory reset</b><span>Wipe this PC remotely</span></span>
+      </button>
+      <button class="backbtn" id="btn-back" type="button">Back</button>
+    </section>
+
+    <!-- factory reset armed -->
+    <section id="view-armed">
+      <div class="armed">
+        <div class="ic" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        </div>
+        <h2>Factory reset armed</h2>
+        <p>The PC will wipe within seconds &mdash; all files, settings and apps are erased and it reboots into first-time setup.</p>
+      </div>
+    </section>
+
+    <div class="status" id="statusrow">
+      <em id="status">Connecting&hellip;</em>
+    </div>
+  </main>
+
+  <!-- factory reset confirm sheet -->
+  <div class="sheet-back" id="sheetback" role="dialog" aria-modal="true" aria-label="Confirm factory reset">
+    <div class="sheet">
+      <h2>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        Erase this PC?
+      </h2>
+      <p>This erases <b style="color:#fb7185">EVERYTHING</b> on the PC &mdash; files, settings, apps. It reboots into first-time setup. <b style="color:#fb7185">Cannot be undone.</b></p>
+      <div class="row">
+        <button type="button" id="btn-cancel">Cancel</button>
+        <button type="button" class="erase" id="btn-erase">Erase everything</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict'
+
+  /* ---- token from ?t= … or legacy #t= ---- */
+  var token = ''
+  try {
+    var q = new URLSearchParams(location.search)
+    token = q.get('t') || ''
+    if (!token && location.hash.indexOf('#t=') === 0) token = location.hash.slice(3)
+  } catch (e) { token = '' }
+  token = String(token || '').trim()
+
+  var $ = function (id) { return document.getElementById(id) }
+  var dot = $('dot'), statusEl = $('status')
+  var views = { dead: $('view-dead'), main: $('view-main'), reveal: $('view-reveal'), armed: $('view-armed') }
+
+  function show(name) {
+    for (var k in views) views[k].classList.toggle('on', k === name)
+  }
+  function setDot(kind) { dot.className = 'dot' + (kind ? ' ' + kind : '') }
+  function setStatus(text, kind) {
+    statusEl.textContent = text
+    statusEl.className = kind || ''
+  }
+
+  var pollTimer = null
+  var stopped = false
+
+  function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } }
+
+  function goDead() {
+    if (stopped) return
+    stopped = true
+    stopPoll()
+    stopRevealTimers()
+    show('dead')
+    setDot('dead')
+    setStatus('Session no longer available', 'bad')
+  }
+
+  /* ---- status polling (every 4s) ---- */
+  function poll() {
+    if (stopped || !token) return
+    fetch('/api/os/lockpair?token=' + encodeURIComponent(token), { cache: 'no-store' })
+      .then(function (r) { return r.json() })
+      .then(function (d) {
+        if (stopped) return
+        if (!d || !d.ok) { goDead(); return }
+        if (d.status === 'expired') { goDead(); return }
+        if (d.unlocked) {
+          setDot('ok')
+          setStatus('PC unlocked \\u2713', 'ok')
+          stopPoll() // nothing left to wait for
+        } else if (d.action === 'factory_reset') {
+          setDot('bad')
+          setStatus('Factory reset triggered \\u2014 wiping\\u2026', 'bad')
+        } else {
+          setDot('')
+          setStatus('Waiting for PC\\u2026')
+        }
+      })
+      .catch(function () { /* network hiccup — retry next tick */ })
+  }
+  function startPoll() {
+    stopPoll()
+    poll()
+    pollTimer = setInterval(poll, 4000)
+  }
+
+  /* ---- 6-digit code ---- */
+  var code = ''
+  function renderCode(c) {
+    code = c
+    var g1 = c.slice(0, 3), g2 = c.slice(3, 6)
+    $('code').innerHTML = ''
+    // grouped 3+3, per-digit spacing via text nodes keeps it simple
+    $('code').textContent = g1 + ' ' + g2
+  }
+
+  var copyNoteTimer = null
+  function doCopy() {
+    if (!code) return
+    var note = $('copied')
+    function ok() {
+      note.textContent = 'Copied to clipboard \\u2713'
+      clearTimeout(copyNoteTimer)
+      copyNoteTimer = setTimeout(function () { note.textContent = '' }, 1800)
+    }
+    function fail() {
+      note.textContent = 'Long-press the code to copy'
+      clearTimeout(copyNoteTimer)
+      copyNoteTimer = setTimeout(function () { note.textContent = '' }, 2400)
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(ok, fail)
+    } else {
+      try {
+        var ta = document.createElement('textarea')
+        ta.value = code
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+        ok()
+      } catch (e) { fail() }
+    }
+  }
+  $('codebox').addEventListener('click', doCopy)
+  $('codebox').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') doCopy() })
+
+  /* ---- Show Password (10s auto-hide) ---- */
+  var revealTimer = null, countTimer = null
+  function stopRevealTimers() {
+    if (revealTimer) { clearTimeout(revealTimer); revealTimer = null }
+    if (countTimer) { clearInterval(countTimer); countTimer = null }
+  }
+
+  function hideReveal(auto) {
+    stopRevealTimers()
+    show('main')
+    if (auto) {
+      $('autonote').classList.add('on')
+      setTimeout(function () { $('autonote').classList.remove('on') }, 2600)
+    }
+  }
+
+  function revealPassword() {
+    $('autonote').classList.remove('on')
+    setStatus('Fetching password\\u2026')
+    fetch('/api/os/lockpair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reveal', token: token })
+    })
+      .then(function (r) {
+        if (r.status === 404 || r.status === 410) goDead()
+        return r.json()
+      })
+      .then(function (d) {
+        if (stopped || !d || !d.ok) { if (!stopped) goDead(); return }
+        var p = String(d.password || '')
+        var el = $('pass')
+        if (p === '') {
+          el.textContent = '(no password set)'
+          el.className = 'pass none'
+        } else {
+          el.textContent = p
+          el.className = 'pass'
+        }
+        show('reveal')
+        setStatus('Password visible \\u2014 locking in 10s', 'bad')
+        // 10-second shrinking bar + countdown, then auto-hide
+        var bar = $('bar')
+        bar.classList.remove('run')
+        void bar.offsetWidth // restart the CSS animation
+        bar.classList.add('run')
+        var left = 10
+        $('count').textContent = left + 's'
+        stopRevealTimers()
+        countTimer = setInterval(function () {
+          left -= 1
+          if (left > 0) $('count').textContent = left + 's'
+        }, 1000)
+        revealTimer = setTimeout(function () { hideReveal(true) }, 10000)
+      })
+      .catch(function () {
+        if (!stopped) setStatus('Could not reach the PC \\u2014 try again', 'bad')
+      })
+  }
+  $('btn-show-pass').addEventListener('click', revealPassword)
+  $('btn-back').addEventListener('click', function () { hideReveal(false) })
+
+  /* ---- Factory Reset (confirm sheet → arm) ---- */
+  function openSheet() { $('sheetback').classList.add('on') }
+  function closeSheet() { $('sheetback').classList.remove('on') }
+  $('btn-factory').addEventListener('click', openSheet)
+  $('btn-factory2').addEventListener('click', openSheet)
+  $('btn-cancel').addEventListener('click', closeSheet)
+  $('sheetback').addEventListener('click', function (e) { if (e.target === $('sheetback')) closeSheet() })
+  $('btn-erase').addEventListener('click', function () {
+    closeSheet()
+    setStatus('Arming factory reset\\u2026', 'bad')
+    fetch('/api/os/lockpair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'factory', token: token })
+    })
+      .then(function (r) {
+        if (r.status === 404 || r.status === 410) goDead()
+        return r.json()
+      })
+      .then(function (d) {
+        if (stopped || !d || !d.ok) { if (!stopped) goDead(); return }
+        stopRevealTimers()
+        show('armed')
+        setDot('bad')
+        setStatus('Factory reset armed \\u2014 the PC will wipe within seconds', 'bad')
+      })
+      .catch(function () {
+        if (!stopped) setStatus('Could not reach the PC \\u2014 try again', 'bad')
+      })
+  })
+
+  /* ---- boot: check the session once, then poll ---- */
+  if (!token) { goDead(); return }
+  fetch('/api/os/lockpair?token=' + encodeURIComponent(token), { cache: 'no-store' })
+    .then(function (r) { return r.json() })
+    .then(function (d) {
+      if (!d || !d.ok) { goDead(); return }
+      if (d.status === 'expired') { goDead(); return }
+      renderCode(String(d.code || '------'))
+      show('main')
+      setDot('')
+      setStatus('Waiting for PC\\u2026')
+      startPoll()
+    })
+    .catch(goDead)
+}())
+</script>
+</body>
+</html>
