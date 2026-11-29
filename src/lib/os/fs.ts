@@ -789,19 +789,19 @@ LDFLAGS = -T linker.ld -nostdlib
 OBJS    = boot.o main.o console.o mm.o sched.o syscall.o vfs.o velikan.o kernel.o firewall.o
 
 kernel.elf: $(OBJS) linker.ld
-	$(CC) $(LDFLAGS) -o $@ $(OBJS) -lgcc
+\t$(CC) $(LDFLAGS) -o $@ $(OBJS) -lgcc
 
 %.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+\t$(CC) $(CFLAGS) -c $< -o $@
 
 %.o: %.cpp redsec.hpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+\t$(CXX) $(CXXFLAGS) -c $< -o $@
 
 %.o: %.asm
-	$(NASM) $(NASMFLAGS) $< -o $@
+\t$(NASM) $(NASMFLAGS) $< -o $@
 
 clean:
-	rm -f $(OBJS) kernel.elf
+\trm -f $(OBJS) kernel.elf
 
 .PHONY: clean`,
   ],
