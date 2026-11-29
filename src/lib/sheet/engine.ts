@@ -251,8 +251,8 @@ export function parseLiteral(raw: string): V {
   if (/^-?[$]\d[\d,]*(\.\d+)?$/.test(t)) return parseFloat(t.replace(/[$,]/g, ''))
   if (/^-?\d[\d,]*(\.\d+)?%$/.test(t)) return parseFloat(t.replace(/[%,]/g, '')) / 100
   if (/^-?\d[\d,]*(\.\d+)?$/.test(t)) return parseFloat(t.replace(/,/g, ''))
-  if (/^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(t)) {
-    const [a, b, c] = t.split(/[\/-]/).map(Number)
+  if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(t)) {
+    const [a, b, c] = t.split(/[/-]/).map(Number)
     const yr = c < 100 ? 2000 + c : c
     const d = new Date(Date.UTC(yr, a - 1, b)) // dd/mm/yyyy (Indian locale default)
     if (!Number.isNaN(d.getTime()) && a <= 12 && b <= 31) {
@@ -877,8 +877,8 @@ export function fillSeries(seed: string, offset: number, step = 1): string {
   if (mi >= 0 && lower.length <= 9) return cap(MONTHS[(mi + offset) % 12], t)
   const di = DAYS.findIndex((d) => d === lower || d.slice(0, 3) === lower.slice(0, 3))
   if (di >= 0 && lower.length <= 9) return cap(DAYS[(di + offset) % 7], t)
-  if (/^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(t)) {
-    const [a, b, c] = t.split(/[\/-]/).map(Number)
+  if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(t)) {
+    const [a, b, c] = t.split(/[/-]/).map(Number)
     const yr = c < 100 ? 2000 + c : c
     const d = new Date(Date.UTC(yr, b - 1, a))
     d.setUTCDate(d.getUTCDate() + offset)
