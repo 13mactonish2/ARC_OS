@@ -1,4 +1,4 @@
-// PATCH /api/mail/[accountId]/messages/sgId] — read / star / move folder
+// PATCH /api/mail/[accountId]/messages/[msgId] — read / star / move folder
 // DELETE — trash or purge
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
