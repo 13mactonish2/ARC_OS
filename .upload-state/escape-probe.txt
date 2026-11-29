@@ -1,0 +1,2 @@
+L1 backslash-d:[\d] double:[\\d] u-esc:[\u2713] slash:[a\/b]
+L2 "quotes" and newline above
