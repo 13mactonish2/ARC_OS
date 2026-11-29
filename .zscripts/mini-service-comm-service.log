@@ -7,3 +7,4 @@ bun install v1.3.14 (0d9b296a)
 [comm-service] Running bun run dev...
 $ bun --hot index.ts
 comm-service listening on :3005 (call signaling + chat relay)
+[chat] TP joined 000000
