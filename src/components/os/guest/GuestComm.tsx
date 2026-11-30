@@ -178,7 +178,7 @@ function NameGate({ logo, title, blurb, cta, onGo }: { logo: React.ReactNode; ti
 /* ================================================================== */
 
 function MobileChat({ initialCode, onCode }: { initialCode: string; onCode: (c: string) => void }) {
-  const [joinedCode, setJoinedCode] = useState(initialCode && /^\d{6}$/.test(initialCode) ? initialCode : '')
+  const [joinedCode, setJoinedCode] = useState(initialCode && /^\\d{6}$/.test(initialCode) ? initialCode : '')
   const [name, setName] = useState('')
   const [stage, setStage] = useState<'gate' | 'room'>('gate')
 
@@ -244,7 +244,7 @@ function JoinGate({
 
   const proceed = async (finalCode: string) => {
     setErr('')
-    if (!/^\d{6}$/.test(finalCode)) {
+    if (!/^\\d{6}$/.test(finalCode)) {
       setErr('Enter the 6-digit room code.')
       return
     }
@@ -281,7 +281,7 @@ function JoinGate({
       <div className="w-full max-w-xs space-y-3">
         <input
           value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          onChange={(e) => setCode(e.target.value.replace(/\\D/g, '').slice(0, 6))}
           inputMode="numeric"
           placeholder="000000"
           aria-label="6-digit room code"
@@ -356,7 +356,7 @@ function GuestChat({ code, name, onLeave }: { code: string; name: string; onLeav
     if (el) el.scrollTop = el.scrollHeight
   }, [messages.length, typing])
 
-  const IMAGE_URL_RE = /^https?:\/\/\S+\.(png|jpe?g|gif|webp|bmp|avif|heic)(\?\S*)?$/i
+  const IMAGE_URL_RE = /^https?:\\/\\/\\S+\\.(png|jpe?g|gif|webp|bmp|avif|heic)(\\?\\S*)?$/i
 
   const doSend = async () => {
     const t = text.trim()
@@ -482,7 +482,7 @@ function GuestMidiBubble({ src, name, mine }: { src: string; name: string; mine:
         {playing ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
       </button>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[11px] font-semibold">{name.replace(/\.(mid|midi|kar|rmi)$/i, '')}</span>
+        <span className="block truncate text-[11px] font-semibold">{name.replace(/\\.(mid|midi|kar|rmi)$/i, '')}</span>
         <span className="text-[9px] opacity-70">{song ? `MIDI · ${song.noteCount} notes` : 'Parsing MIDI…'}</span>
       </span>
       <span className={`text-base ${playing ? 'animate-pulse' : ''}`} aria-hidden>🎹</span>
@@ -496,7 +496,7 @@ function SoundChip({ src, mine }: { src: string; mine: boolean }) {
   const name = (() => {
     try {
       const p = new URL(src, location.origin).pathname.split('/').filter(Boolean).pop() || 'sound'
-      return decodeURIComponent(p.replace(/\.(mp3|wav|ogg|oga|flac|alac|m4a|aac|opus|mid|midi|weba)$/i, '')).replace(/[-_]+/g, ' ').slice(0, 36)
+      return decodeURIComponent(p.replace(/\\.(mp3|wav|ogg|oga|flac|alac|m4a|aac|opus|mid|midi|weba)$/i, '')).replace(/[-_]+/g, ' ').slice(0, 36)
     } catch {
       return 'sound'
     }
@@ -565,7 +565,7 @@ function GuestWsIcon({ mime, className }: { mime: string; className?: string }) 
 }
 
 function MobileWorkspace({ initialCode }: { initialCode: string }) {
-  const [joinedCode, setJoinedCode] = useState(initialCode && /^\d{6}$/.test(initialCode) ? initialCode : '')
+  const [joinedCode, setJoinedCode] = useState(initialCode && /^\\d{6}$/.test(initialCode) ? initialCode : '')
   const [name, setName] = useState('')
   const [stage, setStage] = useState<'gate' | 'room'>('gate')
 
