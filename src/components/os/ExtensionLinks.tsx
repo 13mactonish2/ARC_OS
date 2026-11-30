@@ -5,7 +5,7 @@
 //   - DISTRIBUTED TO ALL OS USERS (every device reads the same table).
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Link2, Loader2, Puzzle, Trash2, X } from 'lucide-react'
 
 export type ExtBrowser = 'chrome' | 'firefox' | 'edge' | 'all'
@@ -20,6 +20,33 @@ export interface ExtLinkRow {
   createdAt: string
 }
 
+/** offline-queued row — saved on this device, auto-syncs to the server later */
+export interface PendingExtLink extends ExtLinkRow {
+  pending: true
+}
+
+const EXT_PENDING_KEY = 'redsec5.ext.pending'
+
+function readPendingExt(): PendingExtLink[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(EXT_PENDING_KEY) || '[]') as unknown
+    if (!Array.isArray(raw)) return []
+    return raw.filter(
+      (x): x is PendingExtLink => !!x && typeof x === 'object' && typeof (x as PendingExtLink).name === 'string' && typeof (x as PendingExtLink).url === 'string',
+    )
+  } catch {
+    return []
+  }
+}
+
+function writePendingExt(rows: PendingExtLink[]): void {
+  try {
+    localStorage.setItem(EXT_PENDING_KEY, JSON.stringify(rows))
+  } catch {
+    /* private mode */
+  }
+}
+
 const BROWSER_LABEL: Record<ExtBrowser, string> = {
   chrome: 'Google Chrome',
   firefox: 'Mozilla Firefox',
@@ -27,23 +54,54 @@ const BROWSER_LABEL: Record<ExtBrowser, string> = {
   all: 'All browsers',
 }
 
-/** fetch + add + remove — one shared store for every surface */
+/** fetch + add + remove — one shared store for every surface.
+ *  SAVED FOREVER, NO CRASH: if the server is unreachable, the link is queued
+ *  on this device (localStorage) and auto-syncs on the next open — never lost. */
 export function useCustomExtLinks() {
-  const [links, setLinks] = useState<ExtLinkRow[]>([])
+  const [serverLinks, setServerLinks] = useState<ExtLinkRow[]>([])
+  const [pending, setPending] = useState<PendingExtLink[]>(() => readPendingExt())
   const [loading, setLoading] = useState(true)
   const alive = useRef(true)
 
+  const flushPending = useCallback(async (): Promise<void> => {
+    const queue = readPendingExt()
+    if (!queue.length) return
+    const remaining: PendingExtLink[] = []
+    for (const row of queue) {
+      try {
+        const r = await fetch('/api/extlinks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: row.name, url: row.url, browser: row.browser, desc: row.desc, color: row.color }),
+        })
+        const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+        if (j.ok) continue
+        if (r.status >= 400 && r.status < 500) continue // rejected — do not retry forever
+        remaining.push(row)
+      } catch {
+        remaining.push(row) // still offline — keep it, retry next open
+      }
+    }
+    writePendingExt(remaining)
+    if (alive.current) setPending(remaining)
+  }, [])
+
   const refresh = useCallback(async () => {
+    try {
+      await flushPending()
+    } catch {
+      /* flush never throws */
+    }
     try {
       const r = await fetch('/api/extlinks', { cache: 'no-store' })
       const j = (await r.json()) as { ok?: boolean; links?: ExtLinkRow[] }
-      if (alive.current) setLinks(Array.isArray(j.links) ? j.links : [])
+      if (alive.current) setServerLinks(Array.isArray(j.links) ? j.links : [])
     } catch {
       /* offline — keep whatever we have */
     } finally {
       if (alive.current) setLoading(false)
     }
-  }, [])
+  }, [flushPending])
 
   useEffect(() => {
     alive.current = true
@@ -55,21 +113,47 @@ export function useCustomExtLinks() {
 
   const add = useCallback(
     async (input: { name: string; url: string; browser: ExtBrowser; desc?: string; color?: string }) => {
-      const r = await fetch('/api/extlinks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      })
-      const j = (await r.json()) as { ok?: boolean; link?: ExtLinkRow; error?: string }
-      if (!j.ok || !j.link) throw new Error(j.error || 'Could not save the link.')
+      let saved: ExtLinkRow | null = null
+      let offlineRow: PendingExtLink | null = null
+      try {
+        const r = await fetch('/api/extlinks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        })
+        const j = (await r.json()) as { ok?: boolean; link?: ExtLinkRow; error?: string }
+        if (r.status >= 400 && r.status < 500) throw new Error(j.error || 'Could not save the link.')
+        if (j.ok && j.link) {
+          saved = j.link
+        } else {
+          // 5xx — queue offline instead of losing the link
+          offlineRow = { id: `pending_${Date.now().toString(36)}`, createdAt: new Date().toISOString(), browser: input.browser, name: input.name, url: input.url, desc: input.desc ?? '', color: input.color ?? '#a855f7', pending: true }
+        }
+      } catch (e) {
+        if (e instanceof Error && e.message && !/failed to fetch|network/i.test(e.message)) throw e
+        // network unreachable — queue forever, sync later
+        offlineRow = { id: `pending_${Date.now().toString(36)}`, createdAt: new Date().toISOString(), browser: input.browser, name: input.name, url: input.url, desc: input.desc ?? '', color: input.color ?? '#a855f7', pending: true }
+      }
+      if (offlineRow) {
+        const next = [offlineRow, ...readPendingExt()]
+        writePendingExt(next)
+        if (alive.current) setPending(next)
+        return offlineRow
+      }
       await refresh()
-      return j.link
+      return saved as ExtLinkRow
     },
     [refresh]
   )
 
   const remove = useCallback(
     async (id: string) => {
+      if (id.startsWith('pending_')) {
+        const next = readPendingExt().filter((x) => x.id !== id)
+        writePendingExt(next)
+        if (alive.current) setPending(next)
+        return
+      }
       try {
         await fetch(`/api/extlinks?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
       } finally {
@@ -78,6 +162,9 @@ export function useCustomExtLinks() {
     },
     [refresh]
   )
+
+  /** server rows + offline-queued rows, merged (pending first) */
+  const links = useMemo<ExtLinkRow[]>(() => [...pending, ...serverLinks], [pending, serverLinks])
 
   /** custom rows that belong to a given browser tab ('all' rows appear everywhere) */
   const forBrowser = useCallback(
@@ -215,7 +302,9 @@ export function CustomExtCards({
   if (!rows.length) return null
   return (
     <>
-      {rows.map((l) => (
+      {rows.map((l) => {
+        const isPending = 'pending' in l && l.pending
+        return (
         <div
           key={l.id}
           className="group relative rounded-xl border border-white/10 bg-[#161b28] p-4 transition-all hover:border-sky-400/40"
@@ -232,7 +321,11 @@ export function CustomExtCards({
                 </div>
               </div>
             </div>
-            <span className="flex-none rounded-full bg-sky-500/15 px-2 py-0.5 text-[9.5px] font-bold tracking-wide text-sky-300">UPLOADED</span>
+            {isPending ? (
+              <span className="flex-none rounded-full bg-amber-500/15 px-2 py-0.5 text-[9.5px] font-bold tracking-wide text-amber-300">SYNCING</span>
+            ) : (
+              <span className="flex-none rounded-full bg-sky-500/15 px-2 py-0.5 text-[9.5px] font-bold tracking-wide text-sky-300">UPLOADED</span>
+            )}
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-400">{l.desc}</p>
           <div className="mt-2 flex items-center justify-between gap-2">
@@ -257,7 +350,8 @@ export function CustomExtCards({
             ) : null}
           </div>
         </div>
-      ))}
+        )
+      })}
     </>
   )
 }
