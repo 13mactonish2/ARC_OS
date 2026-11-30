@@ -17,6 +17,7 @@ import {
   Activity, ExternalLink, Home, Loader2, MonitorPlay, Music2, Plus, RotateCw, ShieldCheck, Trash2,
 } from 'lucide-react'
 import { AppShell, TBtn, Toolbar, WifiGate } from './_shared'
+import AppErrorBoundary from '../AppErrorBoundary'
 import { useOS } from '@/lib/os/store'
 
 interface MirrorFrame {
@@ -77,6 +78,13 @@ export interface MirrorLinkRow {
 }
 
 const LINKS_CACHE = 'redsec5.mirror.links'
+/** offline save queue — a link added while the server is unreachable is kept
+ *  here FOREVER and auto-syncs the next time Mirror TV opens (never lost) */
+const PENDING_KEY = 'redsec5.mirror.pending'
+
+interface PendingMirrorLink extends MirrorLinkRow {
+  pending: true
+}
 
 function cacheLinks(links: MirrorLinkRow[]) {
   try {
@@ -91,6 +99,27 @@ function readCache(): MirrorLinkRow[] {
     return Array.isArray(raw) ? (raw as MirrorLinkRow[]) : []
   } catch {
     return []
+  }
+}
+
+function readPending(): PendingMirrorLink[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]') as unknown
+    if (!Array.isArray(raw)) return []
+    return raw.filter(
+      (x): x is PendingMirrorLink =>
+        !!x && typeof x === 'object' && typeof (x as PendingMirrorLink).name === 'string' && typeof (x as PendingMirrorLink).url === 'string',
+    )
+  } catch {
+    return []
+  }
+}
+
+function writePending(rows: PendingMirrorLink[]): void {
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(rows))
+  } catch {
+    /* private mode — in-memory only */
   }
 }
 
@@ -282,7 +311,16 @@ function AudioPlayer({ url, name }: { url: string; name: string }) {
 
 /* ==================================================================== */
 
-export default function MirrorApp({ winId }: { winId: string; args?: Record<string, unknown> }) {
+/* crash shield — a broken row or a render error can never take the OS down */
+export default function MirrorApp(props: { winId: string; args?: Record<string, unknown> }) {
+  return (
+    <AppErrorBoundary appName="Mirror TV">
+      <MirrorAppInner {...props} />
+    </AppErrorBoundary>
+  )
+}
+
+function MirrorAppInner({ winId }: { winId: string; args?: Record<string, unknown> }) {
   /* built-in frames (failover engine) */
   const [active, setActive] = useState<MirrorFrame | null>(null)
   /* user-uploaded entertainment option currently playing */
@@ -296,6 +334,8 @@ export default function MirrorApp({ winId }: { winId: string; args?: Record<stri
 
   /* entertainment options (server-backed, saved forever) */
   const [links, setLinks] = useState<MirrorLinkRow[]>(() => readCache())
+  /* rows saved offline, waiting to auto-sync with the server */
+  const [pending, setPending] = useState<PendingMirrorLink[]>(() => readPending())
   const [syncing, setSyncing] = useState(true)
   const [syncNote, setSyncNote] = useState<string>('')
   const [cat, setCat] = useState<CategoryId>('all')
@@ -310,8 +350,40 @@ export default function MirrorApp({ winId }: { winId: string; args?: Record<stri
   const notify = (t: { title: string; body: string; kind?: 'success' | 'error' | 'info'; emoji?: string }) =>
     useOS.getState().notify({ ...t })
 
-  /* ---------- sync with the server (source of truth) ---------- */
+  /* ---------- offline queue → auto-sync, then sync with the server (source of truth) ---------- */
+  const flushPending = useCallback(async (): Promise<void> => {
+    const queue = readPending()
+    if (!queue.length) return
+    const remaining: PendingMirrorLink[] = []
+    for (const row of queue) {
+      try {
+        const res = await fetch('/api/mirrorlinks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: row.name, url: row.url, category: row.category, desc: row.desc }),
+        })
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+        if (j.ok) continue // synced — drop from the queue
+        if (res.status >= 400 && res.status < 500) {
+          // permanent rejection (bad url etc.) — do not retry forever
+          useOS.getState().notify({ title: 'One link could not be synced', body: `${row.name} — ${j.error || 'the link was rejected'}`, kind: 'error' })
+          continue
+        }
+        remaining.push(row)
+      } catch {
+        remaining.push(row) // still offline — keep it saved forever, retry next open
+      }
+    }
+    writePending(remaining)
+    setPending(remaining)
+  }, [])
+
   const refresh = useCallback(async () => {
+    try {
+      await flushPending()
+    } catch {
+      /* flush never throws */
+    }
     try {
       const res = await fetch('/api/mirrorlinks', { cache: 'no-store' })
       const data = (await res.json()) as { ok: boolean; links?: MirrorLinkRow[] }
@@ -327,7 +399,7 @@ export default function MirrorApp({ winId }: { winId: string; args?: Record<stri
     } finally {
       setSyncing(false)
     }
-  }, [])
+  }, [flushPending])
 
   useEffect(() => {
     void refresh()
@@ -460,13 +532,42 @@ export default function MirrorApp({ winId }: { winId: string; args?: Record<stri
         void refresh()
       }
     } catch {
-      setFormErr('Network error — check the connection and try again.')
+      /* network failed — the link is STILL SAVED (offline queue) and auto-syncs later */
+      const row: PendingMirrorLink = {
+        id: `pending_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        name: formName.trim(),
+        url: formUrl.trim(),
+        category: formCat,
+        kind: guessKind(formUrl.trim()),
+        desc: formNote.trim(),
+        createdAt: new Date().toISOString(),
+        pending: true,
+      }
+      const next = [row, ...readPending()]
+      writePending(next)
+      setPending(next)
+      setFormOpen(false)
+      setFormName(''); setFormUrl(''); setFormNote('')
+      notify({
+        title: 'Saved on this device',
+        body: `${row.name} will sync to the server automatically next time Mirror TV opens — nothing is ever lost.`,
+        kind: 'info',
+        emoji: '📺',
+      })
     } finally {
       setSaving(false)
     }
   }
 
   const removeLink = async (l: MirrorLinkRow) => {
+    /* offline-queued row — deleting it just drops it from the queue */
+    if ('pending' in l && l.pending) {
+      const next = readPending().filter((x) => x.id !== l.id)
+      writePending(next)
+      setPending(next)
+      notify({ title: 'Removed', body: `${l.name} was deleted.`, kind: 'info' })
+      return
+    }
     setLinks((ls) => ls.filter((x) => x.id !== l.id))
     // if the current category filter just became empty, snap back to All
     if (cat !== 'all' && l.category === cat && links.filter((x) => x.category === cat).length <= 1) {
@@ -481,15 +582,16 @@ export default function MirrorApp({ winId }: { winId: string; args?: Record<stri
     void refresh()
   }
 
-  /* ---------- derived ---------- */
+  /* ---------- derived (server rows + offline-queued rows render as one list) ---------- */
+  const allLinks = useMemo<MirrorLinkRow[]>(() => [...pending, ...links], [pending, links])
   const counts = useMemo(() => {
     const m = new Map<string, number>()
-    links.forEach((l) => m.set(l.category, (m.get(l.category) || 0) + 1))
+    allLinks.forEach((l) => m.set(l.category, (m.get(l.category) || 0) + 1))
     return m
-  }, [links])
+  }, [allLinks])
   const visible = useMemo(
-    () => (cat === 'all' ? links : links.filter((l) => l.category === cat)),
-    [links, cat],
+    () => (cat === 'all' ? allLinks : allLinks.filter((l) => l.category === cat)),
+    [allLinks, cat],
   )
   const playing = active !== null || user !== null
 
@@ -809,13 +911,13 @@ export default function MirrorApp({ winId }: { winId: string; args?: Record<stri
               <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 My entertainment options
                 <span className="ml-2 rounded-full bg-white/[0.06] px-2 py-0.5 text-[9px] font-medium normal-case text-slate-400">
-                  {links.length} saved forever
+                  {allLinks.length} saved forever
                 </span>
               </div>
               {syncNote && <div className="text-[10px] text-amber-400/80">{syncNote}</div>}
             </div>
 
-            {links.length === 0 ? (
+            {allLinks.length === 0 ? (
               <button
                 type="button"
                 onClick={() => { setFormOpen(true); setFormErr('') }}
@@ -866,9 +968,15 @@ export default function MirrorApp({ winId }: { winId: string; args?: Record<stri
                       >
                         <div className="flex items-start justify-between gap-2">
                           <span className="text-2xl" aria-hidden>{meta.emoji}</span>
-                          <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide ${badge.cls}`}>
-                            {badge.label}
-                          </span>
+                          {'pending' in l && l.pending ? (
+                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold tracking-wide text-amber-300">
+                              SYNCING
+                            </span>
+                          ) : (
+                            <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide ${badge.cls}`}>
+                              {badge.label}
+                            </span>
+                          )}
                         </div>
                         <button
                           type="button"
