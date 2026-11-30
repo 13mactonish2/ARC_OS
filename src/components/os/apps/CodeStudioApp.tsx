@@ -437,7 +437,7 @@ function composeDoc(d: Doc, withBridge = false): string {
 }
 
 function escapeHtml(s: string): string {
-  return s.replace(/[&<>"/]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'))
+  return s.replace(/[&<>"]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'))
 }
 
 /** standalone combined page used by Save / Publish (pretty-printed, titled) */
