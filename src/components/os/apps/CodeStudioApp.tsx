@@ -475,7 +475,7 @@ function sanitizeName(raw: string): string {
   return (
     raw
       .replace(/\\.html?$/i, '')
-      .replace(/[\\\\/:*?"<>|]+/g, '')
+      .replace(/[\\/:*?"<>|]+/g, '')
       .trim() || 'untitled'
   )
 }
