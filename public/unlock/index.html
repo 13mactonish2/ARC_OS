@@ -390,14 +390,14 @@
         if (d.status === 'expired') { goDead(); return }
         if (d.unlocked) {
           setDot('ok')
-          setStatus('PC unlocked \\u2713', 'ok')
+          setStatus('PC unlocked \u2713', 'ok')
           stopPoll() // nothing left to wait for
         } else if (d.action === 'factory_reset') {
           setDot('bad')
-          setStatus('Factory reset triggered \\u2014 wiping\\u2026', 'bad')
+          setStatus('Factory reset triggered \u2014 wiping\u2026', 'bad')
         } else {
           setDot('')
-          setStatus('Waiting for PC\\u2026')
+          setStatus('Waiting for PC\u2026')
         }
       })
       .catch(function () { /* network hiccup — retry next tick */ })
@@ -423,7 +423,7 @@
     if (!code) return
     var note = $('copied')
     function ok() {
-      note.textContent = 'Copied to clipboard \\u2713'
+      note.textContent = 'Copied to clipboard \u2713'
       clearTimeout(copyNoteTimer)
       copyNoteTimer = setTimeout(function () { note.textContent = '' }, 1800)
     }
@@ -469,7 +469,7 @@
 
   function revealPassword() {
     $('autonote').classList.remove('on')
-    setStatus('Fetching password\\u2026')
+    setStatus('Fetching password\u2026')
     fetch('/api/os/lockpair', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -491,7 +491,7 @@
           el.className = 'pass'
         }
         show('reveal')
-        setStatus('Password visible \\u2014 locking in 10s', 'bad')
+        setStatus('Password visible \u2014 locking in 10s', 'bad')
         // 10-second shrinking bar + countdown, then auto-hide
         var bar = $('bar')
         bar.classList.remove('run')
@@ -507,7 +507,7 @@
         revealTimer = setTimeout(function () { hideReveal(true) }, 10000)
       })
       .catch(function () {
-        if (!stopped) setStatus('Could not reach the PC \\u2014 try again', 'bad')
+        if (!stopped) setStatus('Could not reach the PC \u2014 try again', 'bad')
       })
   }
   $('btn-show-pass').addEventListener('click', revealPassword)
@@ -522,7 +522,7 @@
   $('sheetback').addEventListener('click', function (e) { if (e.target === $('sheetback')) closeSheet() })
   $('btn-erase').addEventListener('click', function () {
     closeSheet()
-    setStatus('Arming factory reset\\u2026', 'bad')
+    setStatus('Arming factory reset\u2026', 'bad')
     fetch('/api/os/lockpair', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -537,10 +537,10 @@
         stopRevealTimers()
         show('armed')
         setDot('bad')
-        setStatus('Factory reset armed \\u2014 the PC will wipe within seconds', 'bad')
+        setStatus('Factory reset armed \u2014 the PC will wipe within seconds', 'bad')
       })
       .catch(function () {
-        if (!stopped) setStatus('Could not reach the PC \\u2014 try again', 'bad')
+        if (!stopped) setStatus('Could not reach the PC \u2014 try again', 'bad')
       })
   })
 
@@ -554,7 +554,7 @@
       renderCode(String(d.code || '------'))
       show('main')
       setDot('')
-      setStatus('Waiting for PC\\u2026')
+      setStatus('Waiting for PC\u2026')
       startPoll()
     })
     .catch(goDead)
