@@ -431,9 +431,9 @@ const OS_EXPORT_BRIDGE = `
 
 function composeDoc(d: Doc, withBridge = false): string {
   // escape any closing script tag inside user JS so the host document can't end early
-  const js = d.js.replace(/<\\/script/gi, '<\\\\/script')
-  const bridge = withBridge ? `<script>${OS_EXPORT_BRIDGE}<\\/script>` : ''
-  return `<!DOCTYPE html><html><head><meta charset="utf-8">${bridge}<style>${d.css}</style></head><body>${d.html}<script>${js}<\\/script></body></html>`
+  const js = d.js.replace(/<\/script/gi, '<\\/script')
+  const bridge = withBridge ? `<script>${OS_EXPORT_BRIDGE}<\/script>` : ''
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">${bridge}<style>${d.css}</style></head><body>${d.html}<script>${js}<\/script></body></html>`
 }
 
 function escapeHtml(s: string): string {
@@ -442,7 +442,7 @@ function escapeHtml(s: string): string {
 
 /** standalone combined page used by Save / Publish (pretty-printed, titled) */
 function buildPage(title: string, d: Doc): string {
-  const js = d.js.replace(/<\\/script/gi, '<\\\\/script')
+  const js = d.js.replace(/<\/script/gi, '<\\/script')
   return [
     '<!DOCTYPE html>',
     '<html>',
@@ -457,10 +457,10 @@ function buildPage(title: string, d: Doc): string {
     d.html,
     '<script>',
     js,
-    '<\\/script>',
+    '<\/script>',
     '</body>',
     '</html>',
-  ].join('\\n')
+  ].join('\n')
 }
 
 function safeBuild(d: Doc): { doc: string; err: string | null } {
@@ -474,8 +474,8 @@ function safeBuild(d: Doc): { doc: string; err: string | null } {
 function sanitizeName(raw: string): string {
   return (
     raw
-      .replace(/\\.html?$/i, '')
-      .replace(/[\\\\/:*?"<>|]+/g, '')
+      .replace(/\.html?$/i, '')
+      .replace(/[\\/:*?"<>|]+/g, '')
       .trim() || 'untitled'
   )
 }
@@ -648,7 +648,7 @@ export default function CodeStudioApp({ winId, args }: AppProps) {
   /* ---------- open ---------- */
   const openPanel = useCallback(() => {
     try {
-      setDocFiles(fs.children('documents').filter((n) => n.kind === 'file' && /\\.html?$/i.test(n.name)))
+      setDocFiles(fs.children('documents').filter((n) => n.kind === 'file' && /\.html?$/i.test(n.name)))
     } catch {
       setDocFiles([])
     }
@@ -758,7 +758,7 @@ export default function CodeStudioApp({ winId, args }: AppProps) {
 
   /* ---------- status ---------- */
   const stats = useMemo(() => {
-    const lines = docs[tab].split('\\n').length
+    const lines = docs[tab].split('\n').length
     let size = 0
     try {
       size = new TextEncoder().encode(composeDoc(docs)).length
