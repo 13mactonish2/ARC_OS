@@ -255,6 +255,27 @@ export function LogoEnna({ size = 24, className }: LogoProps) {
   )
 }
 
+/** Unkernel — a tiny virtual kernel: dark die with emerald boot rings and a U */
+export function LogoUnkernel({ size = 24, className }: LogoProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" className={className} role="img" aria-label="Unkernel logo">
+      <defs>
+        <linearGradient id="ukg" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#34d399" />
+          <stop offset="1" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+      <rect x="6" y="6" width="52" height="52" rx="14" fill="#0a0f0d" />
+      <rect x="6" y="6" width="52" height="52" rx="14" fill="none" stroke="url(#ukg)" strokeWidth="2.5" />
+      {/* boot rings — the kernel coming up */}
+      <circle cx="32" cy="32" r="16" fill="none" stroke="#10b981" strokeWidth="2" opacity="0.45" />
+      <circle cx="32" cy="32" r="10.5" fill="none" stroke="#34d399" strokeWidth="2" opacity="0.7" />
+      <path d="M22 42c0 6 4.5 9 10 9s10-3 10-9V22" fill="none" stroke="url(#ukg)" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="32" cy="32" r="2.6" fill="#a7f3d0" />
+    </svg>
+  )
+}
+
 /** registry used by AppIcon + mobile hub */
 export const BRAND_LOGOS: Record<string, React.ComponentType<LogoProps>> = {
   videocall: LogoVideoCall,
@@ -266,4 +287,5 @@ export const BRAND_LOGOS: Record<string, React.ComponentType<LogoProps>> = {
   coneplayer: LogoCone,
   mvideo: LogoMVideo,
   photoeditor: LogoEnna,
+  unkernel: LogoUnkernel,
 }
