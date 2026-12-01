@@ -80,6 +80,9 @@ export const APP_COMPONENTS: Record<string, ComponentType<{ winId: string; args?
   opencode: dynamic(() => import('./apps/OpenCodeApp'), { loading, ssr: false }),
   /* ---- Task 53: Cone Player — VLC-class media player + text→stream converter ---- */
   coneplayer: dynamic(() => import('./apps/ConePlayerApp'), { loading, ssr: false }),
+  /* ---- REDSEC 7.0 "Black Sea" — Unkernel: emulated Linux virtual desktop
+   * (kernel boot → shell → GNOME-style desktop; opened directly by TermX `unkernel`) ---- */
+  unkernel: dynamic(() => import('./apps/UnkernelApp'), { loading, ssr: false }),
   /* ---- REDSEC 7.0 "Black Sea" — DevKit RETIRED as an app: the whole development
    * kit is ported into Settings ▸ Developer options (v7.0.1). ---- */
   /* ---- REDSEC 7.0 "Black Sea" — DeepClean (RAM + storage memory cleaner) ---- */
