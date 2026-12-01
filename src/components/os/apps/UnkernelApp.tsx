@@ -579,7 +579,6 @@ function UEditor(props: { fs: UNode; setFs: React.Dispatch<React.SetStateAction<
     const node = path ? getNode(fs, path) : null
     setText(node && !node.dir ? node.content ?? '' : '')
     setSavedAt(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path])
 
   const node = path ? getNode(fs, path) : null
