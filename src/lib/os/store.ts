@@ -95,6 +95,9 @@ export const APP_META: Record<
   opencode: { name: 'OpenCode', icon: 'Code2', color: '#22d3ee', w: 1150, h: 720, desktop: true },
   /* ---- Task 53: Cone Player — VLC-class media player (any video/audio, text→synth-stream converter) ---- */
   coneplayer: { name: 'Cone Player', icon: 'Cone', color: '#f97316', w: 1080, h: 680, desktop: true },
+  /* ---- Unkernel — emulated Linux virtual desktop: kernel boot, window manager,
+   * bash terminal, files, editor, monitor — all in-process, zero network ---- */
+  unkernel: { name: 'Unkernel', icon: 'Cpu', color: '#22c55e', w: 1180, h: 740, desktop: true },
   /* ---- Task 30: the standalone Driver Manager + C / C++ Compiler apps are retired —
    * C and C++ compile inside OpenCode; drivers install from App Store ▸ Drivers ---- */
 }
@@ -126,6 +129,8 @@ export const DEFAULT_DESKTOP = [
   'coneplayer',
   /* M/Ø — kdenlive-class video editor */
   'mvideo',
+  /* Unkernel — emulated Linux virtual desktop */
+  'unkernel',
   /* Task 78: Caterpillar — GitHub tool packs */
   'caterpillar',
   /* REDSEC 7.0 "Black Sea" — DeepClean (DevKit retired into Settings ▸ Developer) */
@@ -1137,7 +1142,7 @@ export const useOS = create<OSStoreWithActions>()(
       // v5: AI Voice is REMOVED FOREVER from the OS — the desktop icon and any taskbar
       //     pin are stripped from every existing install, and the app cannot come back.
       // v11: Owner Console app retired — fleet command ported into Velikan;
-      //     desktop icon, dock pin and recents stripped everywhere.
+      //     desktop icon, dock pin and recents are stripped everywhere.
       // v12: Task Manager & Performance apps retired — both are merged into the
       //     GPU app which is renamed "Booster App". Old desktop icons, dock pins
       //     and recents are stripped; the gpu desktop icon is relabeled.
@@ -1858,6 +1863,10 @@ export const RUN_ALIASES: Record<string, string> = {
   player: 'coneplayer',
   media: 'coneplayer',
   coneplayer: 'coneplayer',
+  /* Unkernel — the Linux desktop answers to all its names */
+  unkernel: 'unkernel',
+  linux: 'unkernel',
+  'virtual desktop': 'unkernel',
   taskmgr: 'gpu',
   performance: 'gpu',
   booster: 'gpu',
