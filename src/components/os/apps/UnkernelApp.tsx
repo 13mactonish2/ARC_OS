@@ -5,7 +5,7 @@
  * manager, bash-style terminal over a virtual filesystem, file manager,
  * text editor, system monitor and a links hub. Everything runs in-process,
  * no network, no external services — it cannot fail. Inspired by the
- * kernel-as-WASM approach of github.com/pithings/unkernel. */
+ * kernel-as-WASM approach of https://unkernel.dev/ (pithings/unkernel). */
 
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -47,7 +47,7 @@ const OS_RELEASE = `NAME="Unkernel"
 VERSION="1.0.0 (redsec)"
 ID=unkernel
 PRETTY_NAME="Unkernel Linux 1.0.0 (virtual desktop)"
-HOME_URL="https://github.com/pithings/unkernel"`
+HOME_URL="https://unkernel.dev/"`
 
 const MOTD = `  Unkernel 1.0.0 — the Linux virtual desktop of REDSEC OS
   Everything here is emulated in-process. Type "help" for commands.`
@@ -76,7 +76,7 @@ neofetch`
 const UNKERNEL_DOC = `Unkernel — kernel-as-app
 ========================
 Unkernel turns the idea of "Linux kernel as WebAssembly module"
-(github.com/pithings/unkernel) into a desktop experience inside
+(unkernel.dev) into a desktop experience inside
 REDSEC OS: the kernel boots, systemd starts, a window manager takes
 over and you get a complete virtual Linux session — terminal, files,
 editor, monitor — all emulated locally with zero network dependency.
@@ -419,7 +419,7 @@ function UTerminal(props: {
         push('out', 'Unkernel — the Linux virtual desktop of REDSEC OS.')
         push('out', 'A kernel-as-app session: boot, window manager, shell, files,')
         push('out', 'editor, monitor — emulated locally, zero network, zero errors.')
-        push('out', 'reference: github.com/pithings/unkernel')
+        push('out', 'reference: https://unkernel.dev/')
         break
       case 'clear':
         setLines([])
@@ -736,13 +736,18 @@ function ULinks(props: { openApp: (app: UApp) => void }) {
           </button>
         ))}
       </div>
-      <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 text-[11px] leading-relaxed text-zinc-400">
+      <a
+        href="https://unkernel.dev/"
+        target="_blank"
+        rel="noreferrer"
+        className="mt-4 block rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 text-[11px] leading-relaxed text-zinc-400 hover:border-emerald-500/50 hover:bg-zinc-900"
+      >
         <div className="mb-1 font-semibold text-zinc-300">reference</div>
         Unkernel follows the kernel-as-WASM idea of{' '}
-        <span className="font-mono text-emerald-300">github.com/pithings/unkernel</span> — a whole Linux
-        session rendered in-process. All apps here are local emulations: they never touch the
-        network, so they cannot fail.
-      </div>
+        <span className="font-mono text-emerald-300 underline decoration-emerald-500/50">unkernel.dev</span>{' '}
+        — a whole Linux session rendered in-process. All apps here are local emulations: they never
+        touch the network, so they cannot fail.
+      </a>
     </div>
   )
 }
@@ -763,7 +768,14 @@ function UAbout() {
         Everything is in-process and offline by design — no network calls, no external services,
         nothing that can throw. It is the desktop that always works.
       </p>
-      <div className="mt-3 font-mono text-[11px] text-emerald-300">github.com/pithings/unkernel</div>
+      <a
+        href="https://unkernel.dev/"
+        target="_blank"
+        rel="noreferrer"
+        className="mt-3 inline-block font-mono text-[11px] text-emerald-300 underline decoration-emerald-500/40 hover:text-emerald-200"
+      >
+        https://unkernel.dev/
+      </a>
     </div>
   )
 }
