@@ -33,6 +33,7 @@ import { isFullscreen, enterFullscreen, toggleFullscreen, displayLine } from '@/
 import { readGuestIntent } from '@/lib/os/comm'
 import GuestComm from './guest/GuestComm'
 import FleetUpdateToast from './FleetUpdateToast'
+import OsUpdateWatcher from './OsUpdateWatcher'
 import { ensureOwner, trackDevice } from '@/lib/os/owner'
 import { installSecurityGuard } from '@/lib/os/guard'
 import { securityKernel } from '@/lib/os/security'
@@ -696,6 +697,7 @@ export function OSRoot() {
           <ShotToast />
           <FsPrompt />
           <FleetUpdateToast />
+          <OsUpdateWatcher />
           <AiDoctorGuard />
         </>
       )}
