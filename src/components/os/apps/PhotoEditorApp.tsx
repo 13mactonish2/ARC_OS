@@ -17,6 +17,10 @@
 //     One-Bit Dither (Floyd–Steinberg / Atkinson / Bayer / halftone) and
 //     Pink Phosphor (rose monochrome monitor).
 //   · TRANSFORMS — rotate 90, flip H/V, canvas resize.
+//   · AI STUDIO — conversational editing: the vision model first READS the
+//     photo, then the user types any customization they want (tones, looks,
+//     filters, crops, blurs, frames) and the plan is applied locally through
+//     the same clamped engine as every manual tool. Fully undoable.
 //   · FILE SUPPORT — opens PNG/JPG/WEBP/GIF/BMP straight from the OS File
 //     Manager ("Open with Enna E/Dtor") and saves back into the OS vault.
 'use client'
@@ -30,7 +34,7 @@ import {
   Aperture, SlidersHorizontal, Focus, Spline, Thermometer, Activity, Contrast,
   Moon, Camera, PersonStanding, Grip, Zap, Frame, Expand, Move3d, Bandage,
   Crosshair, Blend, Waves, Scan, Flashlight, Receipt, Tv, Binary, Flower2,
-  Palette, BarChart3, Orbit,
+  Palette, BarChart3, Orbit, Bot, Send, RotateCcw,
 } from 'lucide-react'
 import { AppShell, Toolbar, TBtn } from './_shared'
 import { LogoEnna } from '../Logos'
@@ -383,6 +387,20 @@ export default function PhotoEditorApp({ args }: { winId: string; args?: Record<
   const panning = useRef(false)
   const selDrag = useRef(-1)
 
+  /* ---------- AI Studio (conversational photo editing) ---------- */
+  type AiStep = { op: string; params: Record<string, number | string> }
+  interface AiLogEntry { prompt: string; plan: string; steps: string[]; at: number }
+  const [aiStudioOpen, setAiStudioOpen] = useState(false)
+  const [aiPhase, setAiPhase] = useState<'idle' | 'reading' | 'ready' | 'working'>('idle')
+  const [aiRead, setAiRead] = useState('')
+  const [aiPrompt, setAiPrompt] = useState('')
+  const [aiPlan, setAiPlan] = useState('')
+  const [aiSteps, setAiSteps] = useState<string[]>([])
+  const [aiLog, setAiLog] = useState<AiLogEntry[]>([])
+  const [aiError, setAiError] = useState('')
+  const [aiHasBase, setAiHasBase] = useState(false)
+  const aiBaseRef = useRef<{ w: number; h: number; layers: Layer[] } | null>(null)
+
   /* ---------- stroke engine refs ---------- */
   const viewRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
@@ -427,6 +445,16 @@ export default function PhotoEditorApp({ args }: { winId: string; args?: Record<
     shapeStart.current = null
     selDrag.current = -1
     panning.current = false
+    setAiStudioOpen(false)
+    setAiPhase('idle')
+    setAiRead('')
+    setAiPrompt('')
+    setAiPlan('')
+    setAiSteps([])
+    setAiLog([])
+    setAiError('')
+    setAiHasBase(false)
+    aiBaseRef.current = null
   }, [])
 
   const newDoc = useCallback((w: number, h: number, fill?: string) => {
@@ -1722,6 +1750,375 @@ export default function PhotoEditorApp({ args }: { winId: string; args?: Record<
     }
   }, [activeLayer, busy, flattenClean, applyLook, pushUndo, notify])
 
+  /* ================================================================ */
+  /* AI Studio — the AI first READS the photo, then the user types     */
+  /* the customization they want (filters, crops, tones, anything)     */
+  /* and the plan is applied locally through the same clamped engine   */
+  /* every manual tool uses. Fully undoable.                           */
+  /* ================================================================ */
+
+  const AI_CHIPS = [
+    'Golden hour warmth',
+    'Dramatic black & white',
+    'Blur the background',
+    'Square crop, centered',
+    'Vintage film look',
+    'Vivid pop colors',
+    'Fix a dull flat photo',
+    'Moody cinematic tone',
+  ]
+
+  /* downscaled JPEG of the composited photo for the vision model */
+  const aiDataUrl = useCallback((): string | null => {
+    if (layers.length === 0) return null
+    const src = flattenClean()
+    const k = Math.min(1, 768 / Math.max(src.width, src.height))
+    const small = k < 1 ? scaledCanvas(src, Math.max(1, Math.round(src.width * k)), Math.max(1, Math.round(src.height * k))) : src
+    return small.toDataURL('image/jpeg', 0.82)
+  }, [flattenClean, layers.length])
+
+  /* STEP 1 — the vision model studies the photo and reports what it sees */
+  const readAiImage = async () => {
+    if (busy || aiPhase === 'reading') return
+    setAiPhase('reading')
+    setAiError('')
+    await new Promise((r) => setTimeout(r, 30))
+    try {
+      const dataUrl = aiDataUrl()
+      if (!dataUrl) throw new Error('no photo on the canvas — open an image first')
+      const res = await fetch('/api/photo/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: dataUrl, mode: 'describe' }),
+      })
+      const j = (await res.json()) as { description?: string; error?: string }
+      if (!res.ok || j.error) throw new Error(j.error || 'AI read failed')
+      setAiRead(j.description || '')
+      setAiPhase('ready')
+    } catch (err) {
+      setAiError(String((err as Error)?.message || err))
+      setAiPhase('ready')
+    }
+  }
+
+  const openAiStudio = () => {
+    if (aiStudioOpen) {
+      setAiStudioOpen(false)
+      return
+    }
+    setAiStudioOpen(true)
+    setAiError('')
+    if (!aiRead && aiPhase !== 'reading') void readAiImage()
+  }
+
+  const aiStepLabel = (op: string, p: Record<string, number | string>): string => {
+    const n = (k: string, d = 0) => {
+      const v = Number(p[k])
+      return Number.isFinite(v) ? v : d
+    }
+    switch (op) {
+      case 'tune': {
+        const parts = Object.entries(p)
+          .filter(([k, v]) => k !== 'note' && Math.abs(Number(v)) >= 1)
+          .map(([k, v]) => `${k} ${Number(v) > 0 ? '+' : ''}${Math.round(Number(v))}`)
+        return `Tune image${parts.length ? ` · ${parts.join(', ')}` : ''}`
+      }
+      case 'details': return `Details · structure ${n('structure')}, sharpen ${n('sharpening')}`
+      case 'curves': return 'Curves'
+      case 'whitebalance': return `White balance · temp ${n('temp')}`
+      case 'tonalcontrast': return 'Tonal contrast'
+      case 'vignette': return `Vignette ${n('strength')}`
+      case 'glow': return `Glamour glow ${n('glow')}`
+      case 'lensblur': return `Lens blur ${n('blur')}`
+      case 'hdr': return `HDR scape ${n('strength')}`
+      case 'bw': return `Black & white · ${BW_LABELS[Math.round(n('preset'))] ?? 'Neutral'}`
+      case 'noir': return `Noir · ${NOIR_LABELS[Math.round(n('filter'))] ?? 'Red'}`
+      case 'vintage': return `Vintage · ${VINTAGE_NAMES[Math.round(n('style'))] ?? 'Retro'}`
+      case 'portrait': return `Portrait · smooth ${n('smooth')}`
+      case 'tiltshift': return 'Tilt-shift'
+      case 'autolevels': return 'Auto levels'
+      case 'crop': return `Crop ${String(p.aspect || 'free')} · ${String(p.anchor || 'center')}`
+      case 'rotate': return `Rotate ${n('deg') > 0 ? '+' : ''}${Math.round(n('deg'))}°`
+      case 'flip': return `Flip ${String(p.axis || 'h').toUpperCase()}`
+      case 'frame': return 'Frame'
+      default: return op
+    }
+  }
+
+  /* executes the AI plan on the document — pixel ops push undo snapshots
+     (reversible with the Undo button / Ctrl+Z), doc-level transforms follow
+     the same rules as their manual tool counterparts */
+  const applyAiSteps = async (steps: AiStep[]): Promise<string[]> => {
+    const applied: string[] = []
+    const layer = activeLayer
+    if (!layer) return applied
+    /* per-step params, re-pointed at each loop iteration */
+    let p_curr: Record<string, number | string> = {}
+    const num = (k: string, d = 0) => {
+      const v = Number(p_curr[k])
+      return Number.isFinite(v) ? v : d
+    }
+    for (const step of steps) {
+      const op = String(step?.op || '')
+      p_curr = (step?.params || {}) as Record<string, number | string>
+      if (op === 'crop') {
+        const aspect = String(p_curr.aspect || 'free')
+        const R: Record<string, number> = { '1:1': 1, '4:3': 4 / 3, '3:2': 3 / 2, '16:9': 16 / 9, '9:16': 9 / 16, '3:4': 3 / 4 }
+        const r = R[aspect]
+        if (!r) continue
+        let iw = docW
+        let ih = Math.round(docW / r)
+        if (ih > docH) {
+          ih = docH
+          iw = Math.round(docH * r)
+        }
+        iw = Math.max(8, Math.min(docW, iw))
+        ih = Math.max(8, Math.min(docH, ih))
+        const anchor = String(p_curr.anchor || 'center')
+        const ix = anchor === 'left' ? 0 : anchor === 'right' ? docW - iw : Math.round((docW - iw) / 2)
+        const iy = anchor === 'top' ? 0 : anchor === 'bottom' ? docH - ih : Math.round((docH - ih) / 2)
+        for (const l of layers) {
+          const c = makeLayerCanvas(iw, ih)
+          c.getContext('2d')!.drawImage(l.canvas, ix, iy, iw, ih, 0, 0, iw, ih)
+          l.canvas = c
+        }
+        setDocW(iw)
+        setDocH(ih)
+        undoStack.current = []
+        redoStack.current = []
+        setTimeout(() => fitZoom(iw, ih), 40)
+        applied.push(aiStepLabel('crop', p_curr as Record<string, number | string>))
+        continue
+      }
+      if (op === 'rotate') {
+        const deg = num('deg')
+        if (Math.abs(deg) < 1) continue
+        for (const l of layers) l.canvas = rotateFineCanvas(l.canvas, deg)
+        const nw = layers[0].canvas.width
+        const nh = layers[0].canvas.height
+        setDocW(nw)
+        setDocH(nh)
+        undoStack.current = []
+        redoStack.current = []
+        setTimeout(() => fitZoom(nw, nh), 40)
+        applied.push(aiStepLabel('rotate', p_curr as Record<string, number | string>))
+        continue
+      }
+      if (op === 'flip') {
+        const axis = String(p_curr.axis || 'h') === 'v' ? 'v' : 'h'
+        for (const l of layers) {
+          const c = makeLayerCanvas(l.canvas.width, l.canvas.height)
+          const x = c.getContext('2d')!
+          if (axis === 'h') {
+            x.translate(l.canvas.width, 0)
+            x.scale(-1, 1)
+          } else {
+            x.translate(0, l.canvas.height)
+            x.scale(1, -1)
+          }
+          x.drawImage(l.canvas, 0, 0)
+          l.canvas = c
+        }
+        setLayers((ls) => [...ls])
+        undoStack.current = []
+        redoStack.current = []
+        applied.push(aiStepLabel('flip', p_curr as Record<string, number | string>))
+        continue
+      }
+      if (op === 'frame') {
+        const fp = { style: (FRAME_STYLES as readonly string[])[Math.round(num('style'))] || 'solid', width: num('width', 48), color: frameColor }
+        const overlay = frameOverlayCanvas(docW, docH, fp)
+        const off = framePadFor(fp)
+        for (const l of layers) {
+          const c = makeLayerCanvas(overlay.width, overlay.height)
+          c.getContext('2d')!.drawImage(l.canvas, off.x, off.y)
+          l.canvas = c
+        }
+        const frameLayer: Layer = { id: `l${Date.now()}aifr`, name: 'AI Frame', visible: true, opacity: 1, blend: 'source-over', canvas: overlay }
+        setLayers((ls) => [...ls, frameLayer])
+        setDocW(overlay.width)
+        setDocH(overlay.height)
+        undoStack.current = []
+        redoStack.current = []
+        setTimeout(() => fitZoom(overlay.width, overlay.height), 40)
+        applied.push(aiStepLabel('frame', p_curr as Record<string, number | string>))
+        continue
+      }
+      /* ---- pixel & canvas ops on the active layer, undoable ---- */
+      pushUndo(layer.id)
+      const ctx = layer.canvas.getContext('2d')!
+      const lw = layer.canvas.width
+      const lh = layer.canvas.height
+      switch (op) {
+        case 'tune': {
+          const out = opTune(ctx.getImageData(0, 0, lw, lh), { brightness: num('brightness'), contrast: num('contrast'), saturation: num('saturation'), ambiance: num('ambiance'), highlights: num('highlights'), shadows: num('shadows'), warmth: num('warmth') })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'details': {
+          const out = opDetails(ctx.getImageData(0, 0, lw, lh), { structure: num('structure'), sharpening: num('sharpening') })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'curves': {
+          const ch = Math.round(num('ch', 3))
+          const lut = buildCurveLut(num('sh'), num('mid'), num('hi'))
+          const out = opCurves(ctx.getImageData(0, 0, lw, lh), ch === 0 ? { r: lut } : ch === 1 ? { g: lut } : ch === 2 ? { b: lut } : { all: lut })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'whitebalance': {
+          const out = opWhiteBalance(ctx.getImageData(0, 0, lw, lh), { temp: num('temp'), tint: num('tint') })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'tonalcontrast': {
+          const out = opTonalContrast(ctx.getImageData(0, 0, lw, lh), { highlights: num('highlights'), midtones: num('midtones'), shadows: num('shadows') })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'vignette': {
+          const out = opVignette(ctx.getImageData(0, 0, lw, lh), { strength: num('strength', 35) })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'bw': {
+          const out = opBw(ctx.getImageData(0, 0, lw, lh), bwPreset(BW_KEYS[Math.round(num('preset'))] ?? 'neutral'))
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'noir': {
+          const out = opNoir(ctx.getImageData(0, 0, lw, lh), { filter: NOIR_KEYS[Math.round(num('filter'))] ?? 'red', strength: num('strength', 60), grain: num('grain', 14), vignette: num('vignette', 22) })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'vintage': {
+          const out = opVintage(ctx.getImageData(0, 0, lw, lh), Math.round(num('style')), { strength: num('strength', 100), grain: num('grain', -1), brightness: num('brightness'), saturation: num('saturation'), vignette: num('vignette', -1) })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'portrait': {
+          const out = opSkinSmooth(ctx.getImageData(0, 0, lw, lh), { smooth: num('smooth', 45), clarity: num('clarity', 10) })
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'autolevels': {
+          const out = opAutoLevels(ctx.getImageData(0, 0, lw, lh), num('strength', 80))
+          ctx.putImageData(out, 0, 0)
+          break
+        }
+        case 'glow': {
+          const res = opGlowCanvas(layer.canvas, { glow: num('glow', 40), saturation: num('saturation') })
+          ctx.clearRect(0, 0, lw, lh)
+          ctx.drawImage(res, 0, 0)
+          break
+        }
+        case 'lensblur': {
+          const res = opLensBlurCanvas(layer.canvas, { blur: num('blur', 45), focusX: num('fx', 50), focusY: num('fy', 50), focusR: num('fr', 35) })
+          ctx.clearRect(0, 0, lw, lh)
+          ctx.drawImage(res, 0, 0)
+          break
+        }
+        case 'hdr': {
+          const res = opHdrCanvas(layer.canvas, { strength: num('strength', 55), brightness: num('brightness'), saturation: num('saturation', 10) })
+          ctx.clearRect(0, 0, lw, lh)
+          ctx.drawImage(res, 0, 0)
+          break
+        }
+        case 'grunge': {
+          const res = opGrungeCanvas(layer.canvas, { style: Math.round(num('style')), strength: num('strength', 40), randomness: num('randomness', 50), seed: 11 })
+          ctx.clearRect(0, 0, lw, lh)
+          ctx.drawImage(res, 0, 0)
+          break
+        }
+        case 'tiltshift': {
+          const res = opTiltShiftCanvas(layer.canvas, { blur: num('blur', 45), fy: num('fy', 50), band: num('band', 30), boost: num('boost', 25) })
+          ctx.clearRect(0, 0, lw, lh)
+          ctx.drawImage(res, 0, 0)
+          break
+        }
+        default:
+          undoStack.current.pop()
+          continue
+      }
+      applied.push(aiStepLabel(op, p_curr as Record<string, number | string>))
+    }
+    setLayers((ls) => [...ls])
+    return applied
+  }
+
+  /* STEP 2 — user types the customization; the model plans, Enna applies */
+  const runAiCommand = async (raw?: string) => {
+    const prompt = (raw ?? aiPrompt).trim()
+    if (!prompt || !activeLayer || busy || aiPhase === 'working') return
+    setAiError('')
+    setAiPhase('working')
+    if (raw) setAiPrompt(prompt)
+    await new Promise((r) => setTimeout(r, 30))
+    try {
+      const dataUrl = aiDataUrl()
+      if (!dataUrl) throw new Error('no photo on the canvas — open an image first')
+      const res = await fetch('/api/photo/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: dataUrl, prompt }),
+      })
+      const j = (await res.json()) as { analysis?: string; plan?: string; steps?: AiStep[]; note?: string; error?: string }
+      if (!res.ok || j.error) throw new Error(j.error || 'AI Studio failed')
+      const steps = Array.isArray(j.steps) ? j.steps : []
+      if (steps.length === 0) {
+        setAiPlan(j.plan || j.note || 'The photo already looks right — no edits suggested.')
+        setAiSteps([])
+        setAiLog((log) => [{ prompt, plan: j.plan || '', steps: [], at: Date.now() }, ...log].slice(0, 8))
+        setAiPhase('ready')
+        setAiPrompt('')
+        notify({ title: 'AI Studio', body: j.plan || 'No changes needed', kind: 'info', emoji: '🤖' })
+        return
+      }
+      if (editStack.length === 0) captureLabBase()
+      if (!aiBaseRef.current) {
+        aiBaseRef.current = { w: docW, h: docH, layers: layers.map((l) => ({ ...l, canvas: cloneCanvas(l.canvas) })) }
+        setAiHasBase(true)
+      }
+      setBusy('AI Studio is applying your edit…')
+      await new Promise((r) => setTimeout(r, 30))
+      const applied = await applyAiSteps(steps)
+      setAiPlan(j.plan || '')
+      setAiSteps(applied)
+      setAiLog((log) => [{ prompt, plan: j.plan || '', steps: applied, at: Date.now() }, ...log].slice(0, 8))
+      pushEditStack(`AI Studio · ${prompt.slice(0, 24)}`)
+      setHistTick((t) => t + 1)
+      notify({ title: 'AI Studio', body: applied.length ? `${applied.length} edit${applied.length === 1 ? '' : 's'} applied — undo with Ctrl+Z` : 'Nothing applied', kind: 'success', emoji: '🤖' })
+      setAiPhase('ready')
+      setAiPrompt('')
+    } catch (err) {
+      setAiError(String((err as Error)?.message || err))
+      setAiPhase('ready')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  /* full rollback of everything AI Studio did this session */
+  const revertAiAll = () => {
+    const base = aiBaseRef.current
+    if (!base) return
+    const restored = base.layers.map((l) => ({ ...l, canvas: cloneCanvas(l.canvas) }))
+    setLayers(restored)
+    setDocW(base.w)
+    setDocH(base.h)
+    if (!restored.some((l) => l.id === activeId)) setActiveId(restored[restored.length - 1].id)
+    aiBaseRef.current = null
+    setAiHasBase(false)
+    undoStack.current = []
+    redoStack.current = []
+    setAiSteps([])
+    setAiPlan('')
+    setTimeout(() => fitZoom(base.w, base.h), 40)
+    setHistTick((t) => t + 1)
+    notify({ title: 'AI edits reverted', body: 'Back to the photo before AI Studio', kind: 'info' })
+  }
+
   const applyLab = async () => {
     if (!labTool || !activeLayer) return
     const p = labParams
@@ -2569,6 +2966,13 @@ export default function PhotoEditorApp({ args }: { winId: string; args?: Record<
         >
           <Aperture className="h-4 w-4" /> <span className="hidden @[1000px]:inline">Photo Lab</span>
         </TBtn>
+        <TBtn
+          title="AI Studio — the AI reads your photo, then you type the customization you want"
+          active={aiStudioOpen}
+          onClick={openAiStudio}
+        >
+          <Bot className="h-4 w-4" /> <span className="hidden @[1000px]:inline">AI Studio</span>
+        </TBtn>
         <TBtn title="Save back to the OS File Manager" onClick={() => void saveToFiles()}>
           <Save className="h-4 w-4" /> <span className="hidden @[900px]:inline">Save to Files</span>
         </TBtn>
@@ -2799,6 +3203,16 @@ export default function PhotoEditorApp({ args }: { winId: string; args?: Record<
                   </button>
                   <button
                     type="button"
+                    onClick={openAiStudio}
+                    disabled={!!busy}
+                    title="AI Studio — the AI reads the photo, then you type the edit you want"
+                    aria-label="AI Studio"
+                    className="flex h-6 items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 px-2.5 text-[9.5px] font-bold text-white shadow hover:from-violet-500 hover:to-fuchsia-400 disabled:opacity-50"
+                  >
+                    <Bot className="h-3 w-3" /> AI
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShowHist((v) => !v)}
                     title="Toggle RGB histogram"
                     aria-label="Toggle RGB histogram"
@@ -2885,6 +3299,136 @@ export default function PhotoEditorApp({ args }: { winId: string; args?: Record<
                   )}
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* AI Studio — AI reads the photo, then you type the customization */}
+          {aiStudioOpen && (
+            <div className="absolute right-3 top-3 z-30 flex max-h-[calc(100%-24px)] w-[300px] flex-col overflow-hidden rounded-xl border border-fuchsia-500/25 bg-[#161019]/97 shadow-2xl backdrop-blur">
+              <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-fuchsia-200">
+                  <Bot className="h-4 w-4" /> AI Studio
+                </div>
+                <button type="button" onClick={() => setAiStudioOpen(false)} className="text-slate-400 hover:text-white" aria-label="Close AI Studio">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto os-scroll p-3">
+                {/* step 1 — what the AI sees */}
+                <div className="mb-2.5 rounded-lg bg-black/40 p-2">
+                  <div className="mb-1 flex items-center justify-between">
+                    <div className="text-[9px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">Step 1 · AI reads the photo</div>
+                    <button
+                      type="button"
+                      onClick={() => void readAiImage()}
+                      disabled={aiPhase === 'reading' || !!busy}
+                      className="text-[9px] font-bold text-fuchsia-300 hover:text-fuchsia-200 disabled:opacity-40"
+                      aria-label="Re-read the photo with AI"
+                    >
+                      re-read
+                    </button>
+                  </div>
+                  {aiPhase === 'reading' ? (
+                    <div className="flex items-center gap-1.5 text-[10.5px] text-slate-400">
+                      <Loader2 className="h-3 w-3 animate-spin" /> Studying your photo…
+                    </div>
+                  ) : (
+                    <p className="text-[10.5px] leading-snug text-slate-300">{aiRead || 'The AI will describe what it sees here.'}</p>
+                  )}
+                </div>
+                {/* step 2 — typed customization */}
+                <div className="mb-2.5">
+                  <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">Step 2 · Type your customization</div>
+                  <textarea
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault()
+                        void runAiCommand()
+                      }
+                      e.stopPropagation()
+                    }}
+                    rows={2}
+                    placeholder="e.g. make it warm and cinematic, then crop square"
+                    className="w-full resize-none rounded-md border border-white/15 bg-black/50 px-2 py-1.5 text-[11px] text-slate-100 outline-none placeholder:text-slate-600 focus:border-fuchsia-400/60"
+                    aria-label="Describe the customization you want"
+                  />
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {AI_CHIPS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => void runAiCommand(c)}
+                        disabled={aiPhase === 'working' || !!busy}
+                        className="rounded-full bg-white/8 px-2 py-0.5 text-[9px] font-semibold text-slate-300 hover:bg-fuchsia-600/40 hover:text-white disabled:opacity-40"
+                        aria-label={`AI edit: ${c}`}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void runAiCommand()}
+                    disabled={aiPhase === 'working' || !!busy || !aiPrompt.trim()}
+                    className="mt-2 flex h-7 w-full items-center justify-center gap-1.5 rounded-md bg-gradient-to-r from-fuchsia-600 to-rose-500 text-[10.5px] font-bold text-white hover:from-fuchsia-500 hover:to-rose-400 disabled:opacity-40"
+                    aria-label="Apply the requested edit with AI"
+                  >
+                    {aiPhase === 'working' ? (
+                      <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Applying…</>
+                    ) : (
+                      <><Send className="h-3.5 w-3.5" /> Apply with AI</>
+                    )}
+                  </button>
+                </div>
+                {aiError && (
+                  <div className="mb-2.5 rounded-md bg-rose-500/15 px-2 py-1.5 text-[10px] leading-snug text-rose-200">{aiError}</div>
+                )}
+                {/* last result */}
+                {(aiPlan || aiSteps.length > 0) && (
+                  <div className="mb-2.5 rounded-lg bg-black/40 p-2">
+                    <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-300">Last result</div>
+                    {aiPlan && <p className="mb-1 text-[10.5px] leading-snug text-slate-300">{aiPlan}</p>}
+                    {aiSteps.length > 0 && (
+                      <ul className="space-y-0.5">
+                        {aiSteps.map((s, i) => (
+                          <li key={`${i}-${s}`} className="flex items-start gap-1 text-[10px] leading-snug text-emerald-200">
+                            <span className="text-emerald-400">✓</span> {s}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+                {/* session history */}
+                {aiLog.length > 0 && (
+                  <div>
+                    <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">Session history</div>
+                    <div className="space-y-1">
+                      {aiLog.map((e) => (
+                        <div key={e.at} className="rounded-md bg-white/5 px-2 py-1.5">
+                          <div className="truncate text-[10px] font-semibold text-slate-200">&ldquo;{e.prompt}&rdquo;</div>
+                          <div className="truncate text-[9px] text-slate-500">{e.steps.join(' · ') || e.plan || 'no changes'}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              {aiHasBase && (
+                <div className="border-t border-white/10 p-2">
+                  <button
+                    type="button"
+                    onClick={revertAiAll}
+                    className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md bg-white/8 text-[10px] font-bold text-slate-200 hover:bg-white/15"
+                    aria-label="Revert all AI Studio edits"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Revert all AI edits
+                  </button>
+                  <div className="mt-1 text-center text-[9px] leading-snug text-slate-500">Pixel edits are also reversible with the Undo button (Ctrl+Z)</div>
+                </div>
+              )}
             </div>
           )}
 
