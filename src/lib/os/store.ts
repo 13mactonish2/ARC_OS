@@ -1142,7 +1142,7 @@ export const useOS = create<OSStoreWithActions>()(
       // v5: AI Voice is REMOVED FOREVER from the OS — the desktop icon and any taskbar
       //     pin are stripped from every existing install, and the app cannot come back.
       // v11: Owner Console app retired — fleet command ported into Velikan;
-      //     desktop icon, dock pin and recents are stripped everywhere.
+      //     desktop icon, dock pin and recents stripped everywhere.
       // v12: Task Manager & Performance apps retired — both are merged into the
       //     GPU app which is renamed "Booster App". Old desktop icons, dock pins
       //     and recents are stripped; the gpu desktop icon is relabeled.
