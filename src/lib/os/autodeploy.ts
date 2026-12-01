@@ -66,7 +66,7 @@ const STATE_FILE = path.join(projectRoot(), 'db', 'osdeploy-state.json')
 
 interface StateFile {
   fingerprint: string
-  files: Record<string, [number, number]> // relPath -> timeMs, size]
+  files: Record<string, [number, number]> // relPath -> [mtimeMs, size]
   build: string
   deployedAt: number
 }
