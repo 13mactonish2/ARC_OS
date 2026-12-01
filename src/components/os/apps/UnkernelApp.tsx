@@ -574,12 +574,15 @@ function UEditor(props: { fs: UNode; setFs: React.Dispatch<React.SetStateAction<
   const { fs, setFs, path } = props
   const [text, setText] = useState('')
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [loadedPath, setLoadedPath] = useState<string | undefined>(undefined)
 
-  useEffect(() => {
+  /* load file content when the bound path changes (derive-during-render) */
+  if (loadedPath !== path) {
+    setLoadedPath(path)
     const node = path ? getNode(fs, path) : null
     setText(node && !node.dir ? node.content ?? '' : '')
     setSavedAt(null)
-  }, [path])
+  }
 
   const node = path ? getNode(fs, path) : null
 
