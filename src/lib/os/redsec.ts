@@ -468,3 +468,4 @@ export const SWIRL_ART = [
 
 /* small inline REDSEC badge accent for UI (Settings → About etc.) — Carbon Blue in 6.0 */
 export const REDSEC_BLUE = '#0369a1'
+/* server-deploy probe — Auto-Deploy verification */
