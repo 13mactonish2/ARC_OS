@@ -1,12 +1,16 @@
 // REDSEC OS — client side of the server update channel.
 // The device polls /api/os/updates (the endpoint that runs the auto-deploy
 // engine on the server). When a build newer than this device's is found:
-//   1. an OS notification pops — "New update available — open Settings ▸ Update";
-//   2. the Settings ▸ Update section shows the feature list + an Update now button;
-//   3. applying walks a real progress flow, persists the new build on this
-//      device and records it in the installed-updates list.
+//   1. an OS notification pops — "New update available" (server mention only);
+//   2. THE UPDATE INSTALLS ITSELF — buttonless auto-apply (user mandate):
+//      no button touch is required, every user's device picks up the new
+//      OS build automatically the moment the poll sees it;
+//   3. the Settings ▸ Update section still shows the feature list with a
+//      manual "Update now" fallback and the real staged progress flow.
 // Everything survives restarts (localStorage) and never crashes the OS —
 // every network call is wrapped and failures just mean "no update info yet".
+// A failed mid-flight install retries on the next poll: the auto-applied
+// marker is only written after the build is persisted on the device.
 'use client'
 
 import { create } from 'zustand'
@@ -23,6 +27,7 @@ export interface ServerDeployment {
 
 const DEVICE_BUILD_KEY = 'redsec5.osdeploy.build'
 const NOTIFIED_KEY = 'redsec5.osdeploy.notified'
+const AUTO_KEY = 'redsec5.osdeploy.auto'
 const HISTORY_KEY = 'redsec5.osdeploy.history'
 
 export interface AppliedUpdate {
@@ -59,6 +64,22 @@ function wasNotifiedFor(build: string): boolean {
 function markNotified(build: string): void {
   try {
     localStorage.setItem(NOTIFIED_KEY, build)
+  } catch {
+    /* private mode */
+  }
+}
+
+function wasAutoApplied(build: string): boolean {
+  try {
+    return localStorage.getItem(AUTO_KEY) === build
+  } catch {
+    return false
+  }
+}
+
+function markAutoApplied(build: string): void {
+  try {
+    localStorage.setItem(AUTO_KEY, build)
   } catch {
     /* private mode */
   }
@@ -162,8 +183,8 @@ export const useOsUpdate = create<OsUpdateState>((set, get) => ({
         useOS.getState().notify({
           title: `New OS update available — build ${latest.build}`,
           body: featureCount
-            ? `New features are ready on the server. Open Settings ▸ Update to install: ${latest.features[0]}${featureCount > 1 ? ` (+${featureCount - 1} more)` : ''}`
-            : 'New features are ready on the server. Open Settings ▸ Update to install.',
+            ? `New features shipped from the server — installing automatically: ${latest.features[0]}${featureCount > 1 ? ` (+${featureCount - 1} more)` : ''}`
+            : 'New features shipped from the server — installing automatically on this device.',
           kind: 'info',
           emoji: '⬆️',
         })
@@ -176,6 +197,12 @@ export const useOsUpdate = create<OsUpdateState>((set, get) => ({
         errorMessage: '',
         history: updateHistory(),
       })
+
+      /* buttonless auto-update (user mandate): a new server build installs
+         itself on this device the moment the poll sees it — no button, no
+         user action. The marker is written only after a successful apply, so
+         a failed mid-flight install is retried on the next poll. */
+      if (pending && !wasAutoApplied(latest.build)) void get().apply()
     } catch (e) {
       if (!silent) {
         set({
@@ -215,6 +242,7 @@ export const useOsUpdate = create<OsUpdateState>((set, get) => ({
     })
 
     setDeviceBuild(latest.build)
+    markAutoApplied(latest.build)
     pushHistory({ build: latest.build, dimension: latest.dimension, at: Date.now() })
 
     const os = useOS.getState()
