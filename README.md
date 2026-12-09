@@ -44,7 +44,7 @@ Share REDSEC OS with one click — every link below opens a ready-made share mes
 
 - [Share on X / Twitter](https://twitter.com/intent/tweet?text=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20operating%20system%20that%20runs%20in%20your%20browser.%20Boot%20it%20now%3A&url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
 - [Share on WhatsApp](https://wa.me/?text=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20operating%20system%20that%20runs%20in%20your%20browser.%20Boot%20it%20now%3A%20https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
-- [Share on Telegram](https://t.me/share/url?url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F&text=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20operating%20system%20that%20runs%20in%20your%20browser)
+- [Share on Telegram](https://t.me/share/url?url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F&text=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20OS%20in%20your%20browser)
 - [Share on Reddit](https://www.reddit.com/submit?url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F&title=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20OS%20in%20your%20browser)
 - [Share on Facebook](https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
 - [Share on LinkedIn](https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
@@ -67,7 +67,18 @@ REDSEC is a **browser-based desktop operating system**: a full Debian-style desk
 
 Every update to the OS is documented here, grouped by area — **apps · UI · OS core · security**.
 
-### Audio Fly v2 — music app refresh (latest)
+### GLONASS X v7.1 — live public-transport tracking (latest)
+- **Apps** — the map app now tracks real public transport in realtime. Scan any city and every mapped bus, tram, metro, train, ferry and shared-taxi line appears on the map with live vehicle chips moving along its real route geometry — LIVE badges, direction (outbound / inbound), speed and progress toward the terminus.
+- **Apps** — click any vehicle chip for its live detail card: where it is going (destination terminus), departure / arrival clocks, % progress · km/h, the NEXT STOP with a countdown, upcoming stops with arrival clocks, operator + network service facts — and a TRACK button that makes the camera follow the vehicle along its route.
+- **Apps** — clickable stop markers: stops of the scanned network appear on the map (selected line's stops glow emerald, interchanges amber-ringed, hover tooltips). Click a stop for its real-time DEPARTURES BOARD — every serving line, both directions, the next 3 departures each with live countdowns and APPROACHING badges.
+- **Apps** — full line timetable: open any line and reveal every departure clock across the whole service window for both directions; the trip currently on the road is highlighted emerald.
+- **UI** — live trail: when tracking a vehicle, the path it already traveled is drawn dim / dashed and the path still ahead is drawn bright — progress is readable at a glance.
+- **OS core** — the schedule engine places every vehicle on the real OpenStreetMap line geometry using the real published headways and service hours (interval / duration / opening_hours tags) — no invented motion, no fake data. v7.1 engine fixes: lines whose OSM path is drawn opposite to the stop order no longer get their stop arcs flattened (which broke next-stop ETAs), and every arrival clock is anchored to the OS device clock so timetables match the taskbar time.
+
+### Boot v7.2 — clean boot & power screens
+- **OS core / UI** — the bottom progress bar + "REDSEC v7.0 · redsec7.0-native · SYSTEM HALT / RESTART" descriptor strip is gone everywhere: the boot log AND the shutdown / restart service logs fill the screen clean, ending with just a blinking cursor.
+
+### Audio Fly v2 — music app refresh
 - **Apps** — the music app header no longer shows "Audio Fly — Metro home" or the "14 tracks · unlimited — scroll for more" count line. The home header is now a clean time-based greeting (Good morning / Good afternoon / Good evening / Late night listening), and the Liked tab simply shows its song count.
 - **UI** — premium streaming-app look across the music app: deep charcoal surfaces, signature green accents, circular green play buttons, green seek bar, green liked hearts and a dark now-playing bar.
 - **Apps / logic** — streaming-style autoplay: when the queue reaches its end, the radio chain automatically appends a fresh page of similar tracks and keeps playing, so the music never stops.
