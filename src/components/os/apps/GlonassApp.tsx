@@ -2,12 +2,18 @@
 // provider API keys) · API-key vault (saved forever, live tile-probe verification) ·
 // OSM node scanner · public GPS traces · A→B routing · measure · drop pin · data panel.
 // (Task 48 original embed retired in favour of the real tile renderer; Task 70 keys.)
+// v7.1 — TRANSIT UPGRADES: clickable stop markers → real DEPARTURES BOARD (every
+// serving line, both directions, next 3 with countdown), the FULL LINE TIMETABLE
+// (every departure clock of the service window, the running trip highlighted),
+// and the live trail — traveled path dim vs remaining bright under the tracked
+// vehicle. All derived from the same real schedule engine — nothing invented.
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Ban,
+  Bus,
   Check,
   ChevronRight,
   Copy,
@@ -36,7 +42,8 @@ import {
   X,
 } from 'lucide-react'
 import { AppShell, TBtn, Toolbar, WifiGate, useVoiceTyping } from './_shared'
-import GlonassMap, { type GlonassMapApi, type MapClickInfo } from './GlonassMap'
+import GlonassMap, { type GlonassMapApi, type MapClickInfo, type SelTrail, type TransitStopView } from './GlonassMap'
+import { osNow, useOS } from '@/lib/os/store'
 import {
   BASEMAPS,
   GLONASS_KEYS,
@@ -60,6 +67,26 @@ import {
   type KeyStatus,
   type View,
 } from '@/lib/os/glonass'
+import {
+  KIND_META,
+  TRANSIT_KIND_ORDER,
+  TRANSIT_NOTE,
+  clockOf,
+  computeLiveVehicles,
+  headingOf,
+  lineTimetable,
+  minutesOfDay,
+  orderedStops,
+  routeLive,
+  sliceGeometry,
+  stopDepartures,
+  tripMinutes,
+  upcomingStops,
+  type StopDeparture,
+  type TransitKind,
+  type TransitRoute,
+  type TransitVehicle,
+} from '@/lib/os/glonassTransit'
 
 /* Home — Kolkata, the default redsec vantage point */
 const HOME_LABEL = 'Kolkata, West Bengal, India'
@@ -72,7 +99,7 @@ const GROUP_LABEL: Record<BaseMapDef['group'], string> = {
   theme: 'dark & theme',
 }
 
-type PanelId = 'layers' | 'keys' | 'nodes' | 'traces' | 'route' | 'data' | null
+type PanelId = 'layers' | 'keys' | 'nodes' | 'traces' | 'route' | 'transit' | 'data' | null
 type PickMode = 'from' | 'to' | 'measure' | null
 type RouteProfile = 'bus' | 'car' | 'train' | 'bike' | 'foot'
 
@@ -106,6 +133,8 @@ const KEY_CHIP: Record<KeyStatus | 'missing', { cls: string; label: string }> = 
 
 export default function GlonassApp({ args }: { winId: string; args?: Record<string, unknown> }) {
   /* ------------------------------- core state -------------------------------- */
+  const autoTime = useOS((s) => s.autoTime)
+  const manualClock = useOS((s) => s.manualClock)
   const [q, setQ] = useState('')
   const [view, setView] = useState<View>(HOME)
   const [place, setPlace] = useState<string>(HOME_LABEL)
@@ -149,6 +178,19 @@ export default function GlonassApp({ args }: { winId: string; args?: Record<stri
   const [traces, setTraces] = useState<GTrace[]>([])
   const [traceBusy, setTraceBusy] = useState(false)
   const [traceInfo, setTraceInfo] = useState('')
+
+  /* v7.0 — live transit tracking */
+  const [transitRoutes, setTransitRoutes] = useState<TransitRoute[]>([])
+  const [transitBusy, setTransitBusy] = useState(false)
+  const [transitErr, setTransitErr] = useState('')
+  const [selRouteId, setSelRouteId] = useState<string | null>(null)
+  const [selVehicleId, setSelVehicleId] = useState<string | null>(null)
+  const [trackOn, setTrackOn] = useState(false)
+  const [transitNow, setTransitNow] = useState(() => Date.now())
+  const [kindFilter, setKindFilter] = useState<TransitKind | 'all'>('all')
+  /* v7.1 — departures board + full line timetable */
+  const [selStop, setSelStop] = useState<TransitStopView | null>(null)
+  const [showTimetable, setShowTimetable] = useState(false)
 
   /* keys panel drafts */
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -351,6 +393,175 @@ export default function GlonassApp({ args }: { winId: string; args?: Record<stri
     }
   }, [])
 
+  /* ------------------------- v7.0 live transit tracking ---------------------- */
+  const scanTransit = useCallback(async (at?: View) => {
+    const v = at || viewRef.current
+    setTransitBusy(true)
+    setTransitErr('')
+    try {
+      const res = await fetch(`/api/glonass/transit?bbox=${encodeURIComponent(bboxOf(v))}`)
+      const data = (await res.json()) as { routes?: TransitRoute[]; source?: string; error?: string; cached?: boolean }
+      const list = data.routes || []
+      setTransitRoutes(list)
+      setSelRouteId(null)
+      setSelVehicleId(null)
+      setSelStop(null)
+      setShowTimetable(false)
+      setTrackOn(false)
+      if (list.length) {
+        setStatus(`${list.length} public-transport lines loaded${data.cached ? ' (cached)' : ''} — vehicles are going live`)
+      } else {
+        setTransitErr(data.error || 'No public-transport lines mapped in this area — pan somewhere with buses/trains/metro and scan again')
+      }
+    } catch {
+      setTransitErr('Transit network unavailable — check connection')
+    } finally {
+      setTransitBusy(false)
+    }
+  }, [])
+
+  /* the schedule-engine heartbeat — every tick recomputes every vehicle on the map.
+   * The engine follows the OS DEVICE CLOCK (osNow — taskbar time, manual-clock
+   * aware), so timetables match what the user sees in the panel, not the raw
+   * browser timezone. */
+  useEffect(() => {
+    if (!transitRoutes.length) return
+    const t = setInterval(() => setTransitNow(Date.now()), 2400)
+    return () => clearInterval(t)
+  }, [transitRoutes.length])
+
+  /* OS-clock minutes-of-day, refreshed on every heartbeat */
+  const nowMin = useMemo(() => {
+    void transitNow
+    return minutesOfDay(osNow(autoTime, manualClock))
+  }, [autoTime, manualClock, transitNow])
+
+  const vehicles = useMemo(() => computeLiveVehicles(transitRoutes, nowMin), [transitRoutes, nowMin])
+
+  /* the selected vehicle, always derived from the freshest tick */
+  const selV = useMemo(() => (selVehicleId ? vehicles.find((v) => v.id === selVehicleId) ?? null : null), [vehicles, selVehicleId])
+
+  /* trip ended → the vehicle vanished from the schedule engine */
+  useEffect(() => {
+    if (selVehicleId && !selV) {
+      setSelVehicleId(null)
+      setTrackOn(false)
+      setStatus('Trip ended — that vehicle reached its terminus and left service')
+    }
+  }, [selVehicleId, selV])
+
+  const pickVehicle = useCallback(
+    (v: TransitVehicle, fly = false) => {
+      setSelVehicleId(v.id)
+      setSelStop(null)
+      setShowTimetable(false)
+      const r = transitRoutes.find((x) => x.id === v.routeId)
+      setStatus(`${KIND_META[v.kind].emoji} ${v.ref} · live · heading to ${r ? headingOf(v, r) : 'its terminus'}`)
+      if (fly) flyTo(v.lat, v.lon, Math.max(viewRef.current.zoom, 15))
+    },
+    [transitRoutes, flyTo],
+  )
+
+  const selectTransitRoute = useCallback((r: TransitRoute) => {
+    setSelRouteId(r.id)
+    setSelVehicleId(null)
+    setSelStop(null)
+    setShowTimetable(false)
+    setTrackOn(false)
+    mapApi?.fitTransitRoute(r.id)
+    const live = routeLive(r, minutesOfDay(osNow(autoTime, manualClock)))
+    setStatus(
+      live.state === 'in_service'
+        ? `${KIND_META[r.kind].emoji} ${r.ref} ${r.name} · every ${r.intervalMin} min · in service`
+        : live.state === 'before_service'
+          ? `${KIND_META[r.kind].emoji} ${r.ref} · service starts ${clockOf(r.serviceStartMin)}`
+          : `${KIND_META[r.kind].emoji} ${r.ref} · service ended ${clockOf(r.serviceEndMin % 1440)}`,
+    )
+  }, [mapApi, autoTime, manualClock])
+
+  const liveHere = useMemo(() => {
+    /* vehicles near the current view centre, closest first */
+    const c = { lat: view.lat, lon: view.lon }
+    return [...vehicles]
+      .map((v) => ({ v, d: haversine(c, { lat: v.lat, lon: v.lon }) }))
+      .sort((a, b) => a.d - b.d)
+      .map((x) => x.v)
+  }, [vehicles, view.lat, view.lon])
+
+  const clearTransit = () => {
+    setTransitRoutes([])
+    setSelRouteId(null)
+    setSelVehicleId(null)
+    setSelStop(null)
+    setShowTimetable(false)
+    setTrackOn(false)
+    setTransitErr('')
+    setStatus('Transit scan cleared')
+  }
+
+  /* ------------- v7.1 — stop board · line timetable · live trail ------------- */
+
+  /** a stop marker was clicked on the map → open its departures board */
+  const pickStop = useCallback(
+    (s: TransitStopView) => {
+      setSelStop(s)
+      setSelRouteId(null)
+      setSelVehicleId(null)
+      setShowTimetable(false)
+      setTrackOn(false)
+      flyTo(s.lat, s.lon, Math.max(viewRef.current.zoom, 15))
+      setStatus(`🚏 ${s.name} — departures board opened`)
+    },
+    [flyTo],
+  )
+
+  /* every stop of the scanned network, deduped (same name within ~110 m). The
+   * selected line's stops go FIRST — always visible, glowing emerald; other
+   * lines' stops stay small grey dots, interchanges (2+ lines) amber-ringed */
+  const transitStops = useMemo<TransitStopView[]>(() => {
+    if (!transitRoutes.length) return []
+    const selRoute = selRouteId ? (transitRoutes.find((r) => r.id === selRouteId) ?? null) : null
+    const map = new Map<string, { v: TransitStopView; refs: Set<string> }>()
+    const add = (r: TransitRoute, s: { name: string; lat: number; lon: number }, active: boolean) => {
+      const k = `${s.name}|${s.lat.toFixed(3)},${s.lon.toFixed(3)}`
+      const hit = map.get(k)
+      if (hit) {
+        hit.refs.add(r.ref)
+        if (active) hit.v.active = true
+        return
+      }
+      map.set(k, { v: { name: s.name, lat: s.lat, lon: s.lon, active, lines: [] }, refs: new Set([r.ref]) })
+    }
+    if (selRoute) for (const s of selRoute.stops) add(selRoute, s, true)
+    for (const r of transitRoutes) {
+      if (r === selRoute) continue
+      for (const s of r.stops) add(r, s, false)
+    }
+    const out = [...map.values()].map(({ v, refs }) => ({ ...v, lines: [...refs].sort() }))
+    return out.length > 220 ? out.slice(0, 220) : out
+  }, [transitRoutes, selRouteId])
+
+  /* the tracked vehicle's trail — the real geometry split at its live progress */
+  const selTrail = useMemo<SelTrail | null>(() => {
+    if (!selV) return null
+    const r = transitRoutes.find((x) => x.id === selV.routeId)
+    if (!r) return null
+    const { traveled, remaining } = sliceGeometry(r, selV.dir, selV.progress)
+    return { traveled, remaining, colour: r.colour }
+  }, [selV, transitRoutes])
+
+  /* the departures board — every scanned line serving the clicked stop, soonest first */
+  const stopBoard = useMemo(() => {
+    if (!selStop) return []
+    const rows: { r: TransitRoute; deps: StopDeparture[] }[] = []
+    for (const r of transitRoutes) {
+      if (!r.stops.some((s) => s.name === selStop.name)) continue
+      const deps = stopDepartures(r, selStop.name, nowMin, 3)
+      if (deps.length) rows.push({ r, deps })
+    }
+    return rows.sort((a, b) => a.deps[0].inMin - b.deps[0].inMin)
+  }, [selStop, transitRoutes, nowMin])
+
   /* -------------------------------- routing ---------------------------------- */
   const fetchRoute = useCallback(async (from: [number, number], to: [number, number], profile: string) => {
     setRouteBusy(true)
@@ -513,6 +724,20 @@ export default function GlonassApp({ args }: { winId: string; args?: Record<stri
             <RouteIcon className="h-4 w-4" />
             <span className="hidden md:inline">Route</span>
           </TBtn>
+          <TBtn
+            title="Live transit — track buses, metro, trains, trams, ferries & shared taxis in realtime"
+            active={panel === 'transit'}
+            onClick={() => togglePanel('transit')}
+          >
+            <Bus className="h-4 w-4" />
+            <span className="hidden md:inline">Transit</span>
+            {vehicles.length > 0 && (
+              <span className="flex h-4 min-w-4 items-center justify-center gap-0.5 rounded-full bg-emerald-400/20 px-1 text-[9px] font-bold text-emerald-300">
+                <span className="h-1 w-1 animate-pulse rounded-full bg-emerald-300" />
+                {vehicles.length > 99 ? '99+' : vehicles.length}
+              </span>
+            )}
+          </TBtn>
           <TBtn title="Measure distance (click points)" active={pickMode === 'measure'} onClick={() => pickBtn('measure')}>
             <Ruler className="h-4 w-4" />
             <span className="hidden md:inline">Measure</span>
@@ -555,6 +780,22 @@ export default function GlonassApp({ args }: { winId: string; args?: Record<stri
               dropPin={dropPin}
               routeEnds={routeEnds}
               pickMode={pickMode}
+              transitRoutes={transitRoutes}
+              vehicles={vehicles}
+              selVehicleId={selVehicleId}
+              selRouteId={selRouteId}
+              transitStops={transitStops}
+              selTrail={selTrail}
+              followPos={trackOn && selV ? { lat: selV.lat, lon: selV.lon } : null}
+              onVehicle={(v) => pickVehicle(v)}
+              onTransitRoute={(r) => {
+                setPanel('transit')
+                selectTransitRoute(r)
+              }}
+              onTransitStop={(s) => {
+                setPanel('transit')
+                pickStop(s)
+              }}
               onMapClick={onMapClick}
               onContext={onContext}
               onNode={onNode}
@@ -654,6 +895,7 @@ export default function GlonassApp({ args }: { winId: string; args?: Record<stri
                   {panel === 'nodes' && <><MapPin className="h-3.5 w-3.5 text-fuchsia-300" /> MAP NODES</>}
                   {panel === 'traces' && <><Footprints className="h-3.5 w-3.5 text-cyan-300" /> PUBLIC GPS TRACES</>}
                   {panel === 'route' && <><RouteIcon className="h-3.5 w-3.5 text-emerald-300" /> DIRECTIONS</>}
+                  {panel === 'transit' && <><Bus className="h-3.5 w-3.5 text-amber-300" /> LIVE TRANSIT</>}
                   {panel === 'data' && <><Database className="h-3.5 w-3.5 text-slate-300" /> MAP DATA</>}
                 </div>
                 <button onClick={() => setPanel(null)} className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white" title="Close panel" aria-label="Close panel">
@@ -947,6 +1189,365 @@ export default function GlonassApp({ args }: { winId: string; args?: Record<stri
                   </>
                 )}
 
+                {/* ------------------------------ TRANSIT ------------------------------ */}
+                {panel === 'transit' && (
+                  <>
+                    {/* selected vehicle — live detail card */}
+                    {selV &&
+                      (() => {
+                        const r = transitRoutes.find((x) => x.id === selV.routeId)
+                        if (!r) return null
+                        const meta = KIND_META[r.kind]
+                        const ups = upcomingStops(selV, r, nowMin)
+                        const termName = headingOf(selV, r)
+                        return (
+                          <>
+                            <div className="rounded-lg border p-2.5" style={{ borderColor: `${r.colour}66`, background: `${r.colour}0f` }}>
+                              <div className="flex items-center gap-2">
+                                <span className="text-lg leading-none">{meta.emoji}</span>
+                                <span className="rounded px-1.5 py-0.5 text-[11px] font-extrabold" style={{ background: `${r.colour}22`, color: r.colour }}>
+                                  {r.ref}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-100" title={r.name}>{r.name}</span>
+                                <button onClick={() => { setSelVehicleId(null); setTrackOn(false) }} className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white" title="Back to the vehicle list" aria-label="Close vehicle detail">
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                              <div className="mt-1.5 flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-emerald-300">
+                                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> LIVE
+                                </span>
+                                <span className="truncate text-[10px] text-slate-300">
+                                  {selV.dir === 0 ? 'outbound' : 'inbound'} → to <b className="text-slate-100">{termName}</b>
+                                </span>
+                              </div>
+                              {/* progress along the real line geometry */}
+                              <div className="mt-2">
+                                <div className="flex items-center justify-between text-[9px] text-slate-500">
+                                  <span>{r.from || 'origin'}</span>
+                                  <span>{r.to || 'terminus'}</span>
+                                </div>
+                                <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                                  <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.round(selV.progress * 100)}%`, background: r.colour }} />
+                                </div>
+                                <div className="mt-1 flex items-center justify-between font-mono text-[9px] text-slate-500">
+                                  <span>dep {clockOf(selV.depMin)}</span>
+                                  <span>{Math.round(selV.progress * 100)}% · {selV.speedKmh} km/h</span>
+                                  <span>arr {clockOf(selV.arrMin)}</span>
+                                </div>
+                              </div>
+                              {/* next stop */}
+                              {selV.nextStopIdx >= 0 && (
+                                <div className="mt-2 rounded-md border border-emerald-400/25 bg-emerald-400/8 px-2 py-1.5">
+                                  <div className="text-[9px] font-bold tracking-widest text-emerald-300">NEXT STOP</div>
+                                  <div className="mt-0.5 truncate text-[11px] font-semibold text-slate-100">{ups[0]?.stop.name ?? `stop ${selV.nextStopIdx + 1}`}</div>
+                                  <div className="text-[10px] text-slate-400">
+                                    in <b className="text-emerald-300">{Math.max(0, Math.round(selV.nextEtaMin))} min</b> · arrives {ups[0]?.clock ?? '—'}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                            {/* upcoming stop timings */}
+                            {ups.length > 0 && (
+                              <div className="rounded-lg border border-white/10 bg-white/2 p-2.5">
+                                <div className="mb-1 text-[10px] font-bold tracking-widest text-slate-400">UPCOMING STOPS · TIMINGS</div>
+                                <div className="redsec-scroll max-h-56 space-y-0.5 overflow-y-auto pr-0.5">
+                                  {ups.map((u, i) => (
+                                    <div key={`${u.stop.name}-${i}`} className="flex items-center gap-2 rounded px-1.5 py-1 text-[10px] odd:bg-white/3">
+                                      <span className="flex h-4 w-4 flex-none items-center justify-center rounded-full text-[8px] font-bold" style={{ background: `${r.colour}30`, color: r.colour }}>{i + 1}</span>
+                                      <span className="min-w-0 flex-1 truncate text-slate-200">{u.stop.name}</span>
+                                      <span className="flex-none font-mono text-[9px] text-slate-500">{u.clock}</span>
+                                      <span className="w-12 flex-none text-right font-mono font-semibold text-emerald-300">{Math.round(u.etaMin)}m</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {/* schedule facts */}
+                            <div className="rounded-lg border border-white/10 bg-white/2 p-2.5">
+                              <div className="mb-1 text-[10px] font-bold tracking-widest text-slate-400">SERVICE</div>
+                              {[
+                                ['first service', clockOf(r.serviceStartMin)],
+                                ['last service', clockOf(r.serviceEndMin % 1440)],
+                                ['headway', `every ${r.intervalMin} min${r.intervalFromTag ? '' : ' (est.)'}`],
+                                ['trip time', `${tripMinutes(r, selV.dir)} min${r.durationFromTag ? '' : ' (est.)'}`],
+                                ['operator', r.operator || '—'],
+                                ['network', r.network || '—'],
+                              ].map(([k, v]) => (
+                                <div key={k} className="flex items-center justify-between gap-2 py-0.5 text-[10px]">
+                                  <span className="text-slate-500">{k}</span>
+                                  <span className="max-w-[60%] truncate text-right font-mono text-slate-200">{v}</span>
+                                </div>
+                              ))}
+                            </div>
+                            <button
+                              onClick={() => setTrackOn((t) => !t)}
+                              className={`flex h-9 w-full items-center justify-center gap-1.5 rounded-md text-[11px] font-bold ${trackOn ? 'bg-emerald-500 text-[#052e16] hover:bg-emerald-400' : 'bg-sky-600/80 text-white hover:bg-sky-600'}`}
+                            >
+                              {trackOn ? <><Navigation className="h-4 w-4" /> TRACKING — camera follows</> : <><Locate className="h-4 w-4" /> TRACK this vehicle</>}
+                            </button>
+                          </>
+                        )
+                      })()}
+
+                    {/* v7.1 — the departures board of a clicked stop */}
+                    {selStop && !selV && (() => {
+                      const serving = stopBoard
+                      return (
+                        <div className="rounded-lg border border-emerald-400/30 bg-emerald-400/8 p-2.5">
+                          <div className="flex items-center gap-2">
+                            <MapPin className="h-4 w-4 flex-none text-emerald-300" />
+                            <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-slate-100" title={selStop.name}>{selStop.name}</span>
+                            <button onClick={() => setSelStop(null)} className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white" title="Close the departures board" aria-label="Close departures board">
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <div className="mt-0.5 text-[9px] font-bold tracking-widest text-emerald-300">
+                            DEPARTURES BOARD · {serving.length} LINE{serving.length === 1 ? '' : 'S'} SERVE THIS STOP
+                          </div>
+                          {selStop.lines.length > 1 && <div className="mt-0.5 text-[10px] text-slate-400">interchange — served by {selStop.lines.join(' · ')}</div>}
+                          {serving.length === 0 && (
+                            <div className="mt-2 rounded-md border border-white/10 bg-white/2 px-2 py-1.5 text-[10px] text-slate-400">
+                              No departures in the timetable right now — every serving line is outside its service window.
+                            </div>
+                          )}
+                          <div className="mt-1.5 space-y-1.5">
+                            {serving.map(({ r, deps }) => (
+                              <div key={r.id} className="rounded-md border border-white/8 bg-white/2 p-1.5">
+                                <button onClick={() => selectTransitRoute(r)} className="flex w-full items-center gap-1.5 rounded text-left hover:bg-white/5" title="Open this line">
+                                  <span className="text-sm">{KIND_META[r.kind].emoji}</span>
+                                  <span className="flex-none rounded px-1.5 py-0.5 text-[10px] font-extrabold" style={{ background: `${r.colour}22`, color: r.colour }}>{r.ref}</span>
+                                  <span className="min-w-0 flex-1 truncate text-[10px] text-slate-400">{r.from || '?'} → {r.to || '?'}</span>
+                                  <ChevronRight className="h-3 w-3 flex-none text-slate-500" />
+                                </button>
+                                <div className="mt-1 space-y-0.5">
+                                  {deps.map((d, i) => (
+                                    <div key={`${d.dir}-${i}`} className="flex items-center gap-2 rounded px-1 py-0.5 text-[10px] odd:bg-white/3">
+                                      <span className="flex-none font-bold" style={{ color: r.colour }}>{d.dir === 0 ? '→' : '←'}</span>
+                                      <span className="min-w-0 flex-1 truncate text-slate-300">to {d.terminus}</span>
+                                      {d.approaching && <span className="flex-none rounded bg-emerald-400/15 px-1 py-0.5 text-[8px] font-bold text-emerald-300">APPROACHING</span>}
+                                      <span className="flex-none font-mono text-slate-200">{clockOf(d.arrMin)}</span>
+                                      <span className="w-14 flex-none text-right font-mono font-semibold text-emerald-300">
+                                        {d.inMin <= 0.5 ? 'now' : `${Math.max(0, Math.round(d.inMin))} min`}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="mt-1.5 text-[9px] leading-relaxed text-slate-500">
+                            Real timetable — arrival here = origin departure + the true on-route travel time. Refreshes live.
+                          </div>
+                        </div>
+                      )
+                    })()}
+
+                    {/* scan controls */}
+                    {!selV && (
+                      <>
+                        <div className="flex gap-1.5">
+                          <button
+                            onClick={() => void scanTransit()}
+                            disabled={transitBusy}
+                            className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-amber-600/80 text-[11px] font-semibold text-white hover:bg-amber-600 disabled:opacity-40"
+                          >
+                            {transitBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+                            Scan this area
+                          </button>
+                          {transitRoutes.length > 0 && (
+                            <button onClick={clearTransit} className="flex h-8 items-center gap-1 rounded-md bg-white/5 px-2.5 text-[11px] text-slate-300 hover:bg-white/10">
+                              <Ban className="h-3.5 w-3.5" /> Clear
+                            </button>
+                          )}
+                        </div>
+                        {transitErr && <div className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1.5 text-[10px] text-amber-200">{transitErr}</div>}
+
+                        {/* kind filter chips */}
+                        {transitRoutes.length > 0 && (
+                          <>
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                onClick={() => setKindFilter('all')}
+                                className={`rounded-full border px-2 py-1 text-[10px] transition-colors ${kindFilter === 'all' ? 'border-transparent bg-amber-400 text-[#0b0f19]' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}
+                              >
+                                All · {transitRoutes.length}
+                              </button>
+                              {TRANSIT_KIND_ORDER.filter((k) => transitRoutes.some((r) => r.kind === k)).map((k) => {
+                                const on = kindFilter === k
+                                const meta = KIND_META[k]
+                                const n = transitRoutes.filter((r) => r.kind === k).length
+                                return (
+                                  <button
+                                    key={k}
+                                    onClick={() => setKindFilter(on ? 'all' : k)}
+                                    className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] transition-colors ${on ? 'border-transparent text-[#0b0f19]' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}
+                                    style={on ? { background: meta.color } : undefined}
+                                  >
+                                    <span>{meta.emoji}</span> {meta.label} · {n}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                            <div className="px-0.5 text-[10px] text-slate-500">{TRANSIT_NOTE}</div>
+                          </>
+                        )}
+
+                        {/* selected line → its live vehicles */}
+                        {selRouteId && !selV && (() => {
+                          const r = transitRoutes.find((x) => x.id === selRouteId)
+                          if (!r) return null
+                          const meta = KIND_META[r.kind]
+                          const live = routeLive(r, nowMin)
+                          const vs = liveHere.filter((v) => v.routeId === r.id)
+                          return (
+                            <>
+                              <div className="rounded-lg border p-2.5" style={{ borderColor: `${r.colour}66`, background: `${r.colour}0f` }}>
+                                <div className="flex items-center gap-2">
+                                  <span>{meta.emoji}</span>
+                                  <span className="rounded px-1.5 py-0.5 text-[11px] font-extrabold" style={{ background: `${r.colour}22`, color: r.colour }}>{r.ref}</span>
+                                  <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-100">{r.name}</span>
+                                  <button onClick={() => setSelRouteId(null)} className="rounded p-1 text-slate-400 hover:bg-white/10" title="Back to all lines" aria-label="Close line">
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                                <div className="mt-1 truncate text-[10px] text-slate-400">{r.from || '?'} → {r.to || '?'}{r.via ? ` · via ${r.via}` : ''}</div>
+                                <div className="mt-1 flex items-center gap-2 text-[10px]">
+                                  {live.state === 'in_service' ? (
+                                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> {vs.length} vehicle{vs.length === 1 ? '' : 's'} on the line</span>
+                                  ) : live.state === 'before_service' ? (
+                                    <span className="text-slate-400">not in service — starts {clockOf(r.serviceStartMin)}</span>
+                                  ) : (
+                                    <span className="text-slate-400">not in service — ended {clockOf(r.serviceEndMin % 1440)}, resumes {clockOf(r.serviceStartMin)}</span>
+                                  )}
+                                  <span className="ml-auto text-slate-500">every {r.intervalMin} min{r.intervalFromTag ? '' : ' (est.)'}</span>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => setShowTimetable((t) => !t)}
+                                className="mt-2 flex h-7 w-full items-center justify-center gap-1.5 rounded-md bg-white/5 text-[10px] font-semibold text-slate-300 hover:bg-white/10"
+                              >
+                                {showTimetable ? 'Hide full timetable' : 'Full timetable — every departure'}
+                              </button>
+                              {showTimetable && (
+                                <div className="mt-2 rounded-lg border border-white/10 bg-white/2 p-2.5">
+                                  {([0, 1] as const).map((dir) => {
+                                    const tt = lineTimetable(r, dir, nowMin)
+                                    const origin = dir === 0 ? r.from || 'origin' : r.to || 'terminus'
+                                    return (
+                                      <div key={dir} className={dir === 0 ? 'mb-2.5' : ''}>
+                                        <div className="mb-1 text-[9px] font-bold tracking-widest text-slate-400">
+                                          DEPARTURES FROM {origin.toUpperCase()} · {tt.total} TRIPS
+                                        </div>
+                                        <div className="flex flex-wrap gap-1">
+                                          {tt.entries.map((e, i) => (
+                                            <span
+                                              key={i}
+                                              className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${e.running ? 'bg-emerald-400 font-bold text-[#052e16]' : 'bg-white/5 text-slate-300'}`}
+                                              title={e.running ? 'this trip is on the road right now' : undefined}
+                                            >
+                                              {clockOf(e.depMin)}
+                                            </span>
+                                          ))}
+                                        </div>
+                                        {tt.total > tt.entries.length && (
+                                          <div className="mt-1 text-[9px] text-slate-500">+{tt.total - tt.entries.length} more departures until last service</div>
+                                        )}
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              )}
+                              <div className="px-0.5 text-[10px] font-bold tracking-widest text-slate-400">LIVE VEHICLES — CLICK TO TRACK</div>
+                              <div className="redsec-scroll max-h-72 space-y-1 overflow-y-auto pr-0.5">
+                                {vs.length === 0 && <div className="px-0.5 py-1 text-[11px] text-slate-500">{live.state === 'in_service' ? 'No trip on the road this minute — next departure soon.' : 'No live vehicles — outside the service window.'}</div>}
+                                {vs.map((v) => {
+                                  const nxt = upcomingStops(v, r, nowMin)[0]
+                                  return (
+                                    <button key={v.id} onClick={() => pickVehicle(v, true)} className="flex w-full items-center gap-2 rounded-md border border-white/5 bg-white/2 px-2 py-1.5 text-left hover:bg-white/8">
+                                      <span className="text-sm">{meta.emoji}</span>
+                                      <span className="flex-none text-[10px] font-bold" style={{ color: r.colour }}>{v.dir === 0 ? '→' : '←'}</span>
+                                      <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-[11px] text-slate-100">to {headingOf(v, r)}</span>
+                                        <span className="block truncate text-[10px] text-slate-500">next {nxt ? `${nxt.stop.name} · ${Math.round(nxt.etaMin)} min` : 'terminus'}</span>
+                                      </span>
+                                      <span className="flex-none rounded bg-emerald-400/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">LIVE</span>
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            </>
+                          )
+                        })()}
+
+                        {/* nearby live vehicles */}
+                        {!selRouteId && liveHere.length > 0 && (
+                          <>
+                            <div className="px-0.5 text-[10px] font-bold tracking-widest text-emerald-300">NEARBY NOW — {liveHere.length} LIVE</div>
+                            <div className="redsec-scroll max-h-80 space-y-1 overflow-y-auto pr-0.5">
+                              {liveHere.slice(0, 30).map((v) => {
+                                const r = transitRoutes.find((x) => x.id === v.routeId)
+                                if (!r) return null
+                                const nxt = upcomingStops(v, r, nowMin)[0]
+                                return (
+                                  <button key={v.id} onClick={() => pickVehicle(v, true)} className="flex w-full items-center gap-2 rounded-md border border-white/5 bg-white/2 px-2 py-1.5 text-left hover:bg-white/8">
+                                    <span className="text-sm">{KIND_META[v.kind].emoji}</span>
+                                    <span className="flex-none rounded px-1.5 py-0.5 text-[10px] font-extrabold" style={{ background: `${r.colour}22`, color: r.colour }}>{r.ref}</span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block truncate text-[11px] text-slate-100">to {headingOf(v, r)}</span>
+                                      <span className="block truncate text-[10px] text-slate-500">{nxt ? `next ${nxt.stop.name} · ${Math.round(nxt.etaMin)} min` : 'near terminus'}</span>
+                                    </span>
+                                    <span className="flex-none font-mono text-[9px] text-slate-500">{v.dir === 0 ? '→' : '←'}</span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </>
+                        )}
+
+                        {/* the mapped lines */}
+                        {transitRoutes.length > 0 && !selRouteId && (
+                          <>
+                            <div className="px-0.5 text-[10px] font-bold tracking-widest text-slate-400">
+                              LINES ON THE MAP {kindFilter !== 'all' ? `· ${KIND_META[kindFilter].label.toUpperCase()}` : ''}
+                            </div>
+                            <div className="redsec-scroll max-h-96 space-y-1 overflow-y-auto pr-0.5">
+                              {(kindFilter === 'all' ? transitRoutes : transitRoutes.filter((r) => r.kind === kindFilter)).map((r) => {
+                                const meta = KIND_META[r.kind]
+                                const live = routeLive(r, nowMin)
+                                const nLive = vehicles.filter((v) => v.routeId === r.id).length
+                                return (
+                                  <button key={r.id} onClick={() => selectTransitRoute(r)} className="flex w-full items-center gap-2 rounded-md border border-white/5 bg-white/2 px-2 py-1.5 text-left hover:bg-white/8">
+                                    <span className="text-sm">{meta.emoji}</span>
+                                    <span className="flex-none rounded px-1.5 py-0.5 text-[10px] font-extrabold" style={{ background: `${r.colour}22`, color: r.colour }}>{r.ref}</span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block truncate text-[11px] font-medium text-slate-100">{r.name}</span>
+                                      <span className="block truncate text-[10px] text-slate-500">{r.from || '?'} → {r.to || '?'} · {r.stops.length} stops · every {r.intervalMin} min</span>
+                                    </span>
+                                    {live.state === 'in_service' && nLive > 0 ? (
+                                      <span className="flex-none rounded bg-emerald-400/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">{nLive} live</span>
+                                    ) : live.state === 'before_service' ? (
+                                      <span className="flex-none text-[9px] text-slate-500">{clockOf(r.serviceStartMin)}</span>
+                                    ) : (
+                                      <span className="flex-none text-[9px] text-slate-600">ended</span>
+                                    )}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </>
+                        )}
+
+                        {transitRoutes.length === 0 && !transitBusy && !transitErr && (
+                          <div className="px-0.5 text-[11px] leading-relaxed text-slate-500">
+                            Scan the current view — every mapped bus, tram, metro, train, ferry and shared-taxi line appears on the map with <b className="text-slate-300">live vehicles moving along its real route</b>. Click any vehicle chip for where it is going, its next stops and timings. Click any <b className="text-slate-300">stop dot</b> for its live departures board, or open a line and reveal its <b className="text-slate-300">full timetable</b>.
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+
                 {/* -------------------------------- DATA ------------------------------ */}
                 {panel === 'data' && (
                   <>
@@ -990,6 +1591,7 @@ export default function GlonassApp({ args }: { winId: string; args?: Record<stri
                       {[
                         ['map nodes', `${nodes.length}${nodeSrc ? ` · ${nodeSrc}` : ''}`],
                         ['gps traces', traceInfo || 'not loaded'],
+                        ['transit', transitRoutes.length ? `${transitRoutes.length} lines · ${vehicles.length} live vehicles` : 'not loaded'],
                         ['route', route ? `${route.profile} · ${fmtDist(route.distance)} · ${route.steps.length} steps` : 'none'],
                         ['measure', measurePoints.length ? `${measurePoints.length} pts · ${fmtDist(measureLen)}` : '—'],
                         ['drop pin', dropPin ? `${dropPin.lat.toFixed(4)}, ${dropPin.lon.toFixed(4)}` : 'none'],
