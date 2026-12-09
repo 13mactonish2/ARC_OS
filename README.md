@@ -106,10 +106,23 @@ Every update to the OS is documented here, grouped by area — **apps · UI · O
 - Task Manager, Performance monitor, Booster, Cleaner, Driver Hub, GPU panel, InterCore
 - Disk/storage management, system info with full device specs
 
+<img width="1920" height="1080" alt="{58C844B5-3912-46FA-B34B-85EF597C5561}" src="https://github.com/user-attachments/assets/427ca354-7b1f-4de0-96d6-da4232b8fc67" />
+
+<img width="1920" height="1080" alt="{1899E796-1493-4A7B-9AFC-00E534FD7647}" src="https://github.com/user-attachments/assets/4873024c-1bf0-4351-83d4-ab5cc31e93b9" />
+
+<img width="1920" height="1080" alt="{08ED2E1C-055A-4901-A518-7686C139F8EE}" src="https://github.com/user-attachments/assets/f714a105-f921-46fd-bc4c-bff7464b7ae1" />
+
+<img width="1920" height="1080" alt="{B65A8EE7-7F35-4C6C-825D-5406FCC02C29}" src="https://github.com/user-attachments/assets/5e24c2e2-14cc-43c2-8efb-de66e89f30b9" />
+
 ### Internet & communication
 - Browser (Chrome-style with tabs), Mail client with sign-in, Chat (NeoChat)
 - Video Call, News app with feed, Weather, YouTube app, Maps + Glonass satellite navigation
 - Website builder app, web games portal
+
+<img width="1920" height="1080" alt="{329B87B8-EE03-46F6-B07F-91683DDF376C}" src="https://github.com/user-attachments/assets/c02fdf2f-bb9b-4b18-91e3-f622c8603d3d" />
+
+<img width="1920" height="1079" alt="{BECE3F20-D05E-4977-915B-4C3A0AC95043}" src="https://github.com/user-attachments/assets/ab9f2e39-9b84-4b3d-ab9d-a9b2e451e302" />
+
 
 ### Media & entertainment — Mirror TV
 - **Mirror TV entertainment center**: upload any movie / series / live TV / sports / music link — it is stored server-side (Prisma + SQLite) and automatically distributed to every device signed into the OS
@@ -117,23 +130,47 @@ Every update to the OS is documented here, grouped by area — **apps · UI · O
 - Cone Net Stream + Cone Player, M Video, Songs / music player, Camera, Voice (speech synthesis + recognition)
 - ffmpeg.wasm media engine built in
 
+<img width="1920" height="1080" alt="{6E17D954-DA82-439D-A35F-126638343244}" src="https://github.com/user-attachments/assets/ec502d3f-59a6-4b74-ab6e-f57dae61a5af" />
+
+<img width="1920" height="1080" alt="{BBCC5FD8-532D-41D6-9F34-584E3612E103}" src="https://github.com/user-attachments/assets/f89eccbf-ee38-4633-b233-c9563ef1f0fe" />
+
+<img width="1920" height="1080" alt="{7B676CFA-C41C-47FD-B0C5-A5DA1F5ED4A5}" src="https://github.com/user-attachments/assets/35391bdc-bd38-4a87-bd48-0b9057a892ef" />
+
+
 ### Productivity (full Office suite)
 - Word (documents), Sheet (spreadsheets), Presentation (slides), PDF Viewer
 - Notes + Quick Notes widget, Calendar, Clock, Calculator, Graphing Calculator, Kalkulator
 - Unit Converter, Dictionary, Paint, Photo Editor (filters / adjustments)
 
+<img width="1920" height="1080" alt="{FAE8DA9E-AD14-460D-B9A9-B86BF88D5A66}" src="https://github.com/user-attachments/assets/923f7a20-2382-4910-b698-fc3db995b415" />
+
+<img width="1920" height="1080" alt="{3D6ADDD4-4BB6-4A6C-A7DE-E47E714EF719}" src="https://github.com/user-attachments/assets/f5f68893-c1f1-4a75-8aca-d3a0005b699b" />
+
+<img width="1920" height="1080" alt="{78F19C2C-41D1-4498-AFDD-D38712CB1BE0}" src="https://github.com/user-attachments/assets/a678d352-9638-4d6f-9c9b-2f6f5bc19a47" />
+
+
 ### Developer tools
-- Terminal (Debian-style shell), Code Studio (Monaco editor, multi-language)
+- Terminal, Code Studio (Monaco editor, multi-language)
 - C Lang app, OneCompiler (online compiler), OpenCode workspace, DevKit panel
 - Built-in AI assistant app, AI activation modal
+
+<img width="1920" height="1080" alt="{2CFA88BF-2358-4BEB-95A9-B76DCF1AE006}" src="https://github.com/user-attachments/assets/3456f5a4-492a-4411-a438-d0bdb031193f" />
+
+
 
 ### Gaming
 - Gaming Hub, 2048, Gamepad panel, installable games via the App Store
 - Gaming Hub has also ported to browser games supported on web browser which you can also play in the OS without any error
-- Limitation security they block the port also so the Gaming Hub ported to Browser Games servies might be service error we are still fixing it 
+- Limitation security they block the port also so the Gaming Hub ported to Browser Games servies might be service error we are still fixing it
+
+<img width="1920" height="1080" alt="{9848BF61-E269-4B8A-BC48-F40C0F1D84ED}" src="https://github.com/user-attachments/assets/702494df-47ff-44a3-ae36-a9d0d05b2364" />
+
 
 ### Mobile companion
 - Mobile Link — virtual phone companion, QR + pairing-code screen pairing to control / mirror the OS from a phone
+
+<img width="1920" height="1080" alt="{AD960301-688C-48A0-AA61-DA753F5BFC8A}" src="https://github.com/user-attachments/assets/adc049a1-2dc3-4443-a413-78fbf789b66c" />
+
 
 ### Limited Web Apps from Open Store
 - Some web apps won't work due to embedded may require some extension that you can use it also....
@@ -141,10 +178,21 @@ Every update to the OS is documented here, grouped by area — **apps · UI · O
 - some apps such as youtube, spotify, anything but limitation it won't work
 - From Open Store you can add link to paste it turn the website into the Apps and Games also...
 
+<img width="1920" height="1080" alt="{788FCF58-AF95-473D-A48E-7FCC6F28D543}" src="https://github.com/user-attachments/assets/d109cee3-bacc-49af-b9d8-559290a17704" />
+
+<img width="1920" height="1080" alt="{ACE705B3-FF9C-4293-B454-D41BA631B881}" src="https://github.com/user-attachments/assets/93e5aed8-7945-4799-9fb6-437692ca661e" />
+
+<img width="1920" height="1080" alt="{145FA85A-19DC-488F-A1A4-F7809E2C2D50}" src="https://github.com/user-attachments/assets/775f04fc-6d6e-48a0-8b34-c6bb7c28b535" />
+
+<img width="1920" height="1080" alt="{9F5B0892-D70C-458A-BC37-5A43FCEA29A0}" src="https://github.com/user-attachments/assets/5d79f82b-ca58-4e57-a802-5b9b1ef09ae9" />
+
+
 ### WASM tools, Unkernel 
 - We built an embedded app in the OS from https://github.com/pithings/unkernel
 - You can run this app from the OS no need of the direct link smooth enhancing
 - Some WASM tools are also built in Term X terminal also...
+
+<img width="1920" height="1080" alt="{390C8084-9A0F-47CA-AFCD-CCBA77BAB627}" src="https://github.com/user-attachments/assets/4919108d-82c7-4cfc-984f-b14daf0ac096" />
 
 ---
 
