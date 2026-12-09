@@ -1,6 +1,6 @@
 # REDSEC OS (ARC OS)
 
-REDSEC is a **browser-based desktop operating system**: a full custom-style desktop environment running entirely inside a Next.js 16 app — GRUB-style boot sequence, login screen, draggable desktop, taskbar, window manager, 60+ built-in apps, a virtual file system, an app store, a kernel security subsystem ("Black Sea") and a factory-reset lifecycle.
+REDSEC is a **browser-based desktop operating system**: a full Debian-style desktop environment running entirely inside a Next.js 16 app — GRUB-style boot sequence, login screen, draggable desktop, taskbar, window manager, 60+ built-in apps, a virtual file system, an app store, a kernel security subsystem ("Black Sea") and a factory-reset lifecycle.
 
 **Try it now — no install needed:** copy and paste this link into your web browser (Google Chrome recommended):
 
@@ -151,3 +151,12 @@ bun run db:push && bun run dev
 
 - `.env`, dev logs, `gitdata/` and build output are intentionally not committed.
 - [`FILE-MANIFEST.md`](./FILE-MANIFEST.md) lists all source files with exact sizes.
+
+---
+
+## License & Open Source
+
+- Licensed under the **MIT License** — see [`LICENSE`](./LICENSE).
+- Open-source declaration: [`OPEN-SOURCE.md`](./OPEN-SOURCE.md).
+- Contributions: **AI only** — 100% of the code is authored by Z.ai Code (AI). No uploads, no external pull requests. See [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+- Only the *description* sections of these documents change with OS updates — the license terms never change.

@@ -1,0 +1,35 @@
+MIT License
+
+Copyright (c) 2025 REDSEC OS (ARC OS) — developed entirely by Z.ai Code (AI)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---------------------------------------------------------------------------
+
+ATTRIBUTION NOTICE — AI-ONLY DEVELOPMENT
+
+The entire codebase of REDSEC OS (ARC OS) — every file, every app and every
+line of source code — was written by Z.ai Code (AI). There are no human code
+contributions. No files were uploaded by third parties; this repository is
+generated and maintained programmatically by the AI through official OS
+updates only.
+
+Per the project's contribution policy (see CONTRIBUTING.md and
+OPEN-SOURCE.md), the only part of the project documentation that changes
+across OS updates is the description. The license terms above never change.
