@@ -8,6 +8,21 @@
 
 **A full desktop operating system that runs entirely in your web browser. Nothing to install, nothing to download — anyone, on any device, can boot it from a single link.**
 
+<img width="1920" height="1080" alt="{7E151C37-D891-4EAA-A1AA-15F8016B596F}" src="https://github.com/user-attachments/assets/55587ac6-3456-47b5-af34-53f5e6317dbb" />
+
+<img width="1920" height="1080" alt="{9CBBF114-0721-4A2B-8305-B6432AB219A5}" src="https://github.com/user-attachments/assets/3eaa8898-4319-43df-a7af-82b00d30de92" />
+
+<img width="1920" height="1080" alt="{0DF0640B-E8B5-4160-B634-48958CFDE75C}" src="https://github.com/user-attachments/assets/be57006e-e9c2-497c-8f1b-a561446f0c30" />
+
+<img width="1919" height="1078" alt="{01C50790-FD46-46AE-A0B9-4B2738E1F38B}" src="https://github.com/user-attachments/assets/ac2d9725-8b6e-4c25-b1e0-70512f5ec1fd" />
+
+<img width="1920" height="1080" alt="{E6EB0DA5-35DC-4CBC-8FAA-FDFE00AFCDF4}" src="https://github.com/user-attachments/assets/33b84d11-7310-4a24-bb18-c1a292c7f819" />
+
+<img width="1920" height="1080" alt="{91B703F8-FF0A-4B92-A3E8-FB603087066C}" src="https://github.com/user-attachments/assets/777ecd15-37a1-4c6e-84bb-f8b29c2f1ae3" />
+
+<img width="1920" height="1080" alt="{1C1EE453-7914-46C6-8AB8-509E8DFA8EFE}" src="https://github.com/user-attachments/assets/e59adc8b-60f2-44b0-9948-7fead25ee940" />
+
+
 ---
 
 ## Use this OS now
