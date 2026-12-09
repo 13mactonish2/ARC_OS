@@ -118,9 +118,22 @@ Every update to the OS is documented here, grouped by area — **apps · UI · O
 
 ### Gaming
 - Gaming Hub, 2048, Gamepad panel, installable games via the App Store
+- Gaming Hub has also ported to browser games supported on web browser which you can also play in the OS without any error
+- Limitation security they block the port also so the Gaming Hub ported to Browser Games servies might be service error we are still fixing it 
 
 ### Mobile companion
 - Mobile Link — virtual phone companion, QR + pairing-code screen pairing to control / mirror the OS from a phone
+
+### Limited Web Apps from Open Store
+- Some web apps won't work due to embedded may require some extension that you can use it also....
+- Also some web apps won't work such as Facebook, Instagram, X due security reasons 
+- some apps such as youtube, spotify, anything but limitation it won't work
+- From Open Store you can add link to paste it turn the website into the Apps and Games also...
+
+### WASM tools, Unkernel 
+- We built an embedded app in the OS from https://github.com/pithings/unkernel
+- You can run this app from the OS no need of the direct link smooth enhancing
+- Some WASM tools are also built in Term X terminal also...
 
 ---
 
