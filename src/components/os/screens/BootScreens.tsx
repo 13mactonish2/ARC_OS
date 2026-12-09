@@ -1,8 +1,9 @@
 // REDSEC v5.0 — RedSec loader menu + init boot / OS setup (30s)
 // Task 66 — the boot is CUSTOMIZABLE: Settings ▸ Boot Loader stores up to 50
 // custom boot lines + a custom title + custom colors in the OS store. When
-// enabled, the boot log runs YOUR code (loader stage + progress bar included)
-// instead of the stock boot.cfg log.
+// enabled, the boot log runs YOUR code (loader stage included)
+// instead of the stock boot.cfg log. Boot v7.1 — the bottom progress bar +
+// distro descriptor strip is gone: the boot log fills the screen clean.
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -138,14 +139,6 @@ export function BootScreen({ duration = 10, onDone }: { duration?: number; onDon
             </span>
           </div>
         )}
-      </div>
-      <div className="flex items-center justify-center gap-4 pb-6">
-        <div className="h-1 w-56 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full transition-all duration-100" style={{ width: `${pct}%`, background: plan.accentColor }} />
-        </div>
-        <div className="text-[10px] text-slate-600">
-          {REDSEC.distro} {REDSEC.version} • {REDSEC.kernel}
-        </div>
       </div>
     </div>
   )
