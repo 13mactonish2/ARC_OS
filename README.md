@@ -1,10 +1,50 @@
 # REDSEC OS (ARC OS)
 
-REDSEC is a **browser-based desktop operating system**: a full Debian-style desktop environment running entirely inside a Next.js 16 app — GRUB-style boot sequence, login screen, draggable desktop, taskbar, window manager, 60+ built-in apps, a virtual file system, an app store, a kernel security subsystem ("Black Sea") and a factory-reset lifecycle.
+[![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+[![Use it live](https://img.shields.io/badge/Use%20it%20live-REDSEC%20OS%20in%20your%20browser-crimson)](https://s1ht4704n0e0-d.space-z.ai/)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
+[![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6)](https://www.typescriptlang.org/)
+[![Built 100% by AI](https://img.shields.io/badge/Built%20100%25%20by-Z.ai%20Code%20AI-8A2BE2)](./OPEN-SOURCE.md)
 
-**Try it now — no install needed:** copy and paste this link into your web browser (Google Chrome recommended):
+**A full desktop operating system that runs entirely in your web browser. Nothing to install, nothing to download — anyone, on any device, can boot it from a single link.**
+
+---
+
+## Use this OS now
+
+**Open the OS in your browser (Google Chrome recommended):**
 
 > ### https://s1ht4704n0e0-d.space-z.ai/
+
+- Works on **PC, laptop, tablet and phone** — any modern browser
+- Nothing to install — the OS boots in the browser like a real desktop (GRUB-style boot, login screen, draggable windows)
+- **60+ built-in apps**: browser, office suite, music (Audio Fly), TV (Mirror TV), maps + Glonass live transit tracking, terminal, code studio, games, security kernel ("Black Sea") and more
+- Free and open source under the **MIT License**
+
+---
+
+## Spread this OS
+
+Share REDSEC OS with one click — every link below opens a ready-made share message:
+
+- [Share on X / Twitter](https://twitter.com/intent/tweet?text=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20operating%20system%20that%20runs%20in%20your%20browser.%20Boot%20it%20now%3A&url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
+- [Share on WhatsApp](https://wa.me/?text=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20operating%20system%20that%20runs%20in%20your%20browser.%20Boot%20it%20now%3A%20https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
+- [Share on Telegram](https://t.me/share/url?url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F&text=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20operating%20system%20that%20runs%20in%20your%20browser)
+- [Share on Reddit](https://www.reddit.com/submit?url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F&title=REDSEC%20OS%20%E2%80%94%20a%20full%20desktop%20OS%20in%20your%20browser)
+- [Share on Facebook](https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
+- [Share on LinkedIn](https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
+- [Share by email](mailto:?subject=REDSEC%20OS%20%E2%80%94%20desktop%20OS%20in%20your%20browser&body=Boot%20it%20now%3A%20https%3A%2F%2Fs1ht4704n0e0-d.space-z.ai%2F)
+
+Or copy the links directly:
+
+```
+https://s1ht4704n0e0-d.space-z.ai/
+https://github.com/13mactonish2/ARC_OS
+```
+
+---
+
+REDSEC is a **browser-based desktop operating system**: a full Debian-style desktop environment running entirely inside a Next.js 16 app — GRUB-style boot sequence, login screen, draggable desktop, taskbar, window manager, 60+ built-in apps, a virtual file system, an app store, a kernel security subsystem ("Black Sea") and a factory-reset lifecycle.
 
 ---
 
