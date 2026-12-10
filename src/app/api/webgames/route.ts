@@ -1,11 +1,16 @@
 // GET /api/webgames — Gaming Hub's live AAA web-game catalog (Task 81).
 // Pulls the GameMonetize distribution feed (a legal HTML5 game CDN that
-// explicitly supports iframe embedding), caches it in memory, and answers
-// JSON-only. UNLIMITED catalog: the whole feed is indexed (up to 2000 games)
-// and every entry is returned in paged form — ?q= searches ALL of them,
-// ?limit= up to 300 rows per answer. Games play INSIDE the OS via the hub's
-// guarded frame.
+// explicitly supports iframe embedding), caches it in memory, snapshots it to
+// mirror/webgames-cache.json on disk, and answers JSON-only. UNLIMITED
+// catalog: the whole feed is indexed (up to 2000 games) and every entry is
+// returned in paged form — ?q= searches ALL of them, ?limit= up to 300 rows.
+// ALWAYS-ON v2: if the feed is unreachable, the route serves the disk
+// snapshot (which survives OS restarts & redeploys); if even the snapshot is
+// missing it answers ok:true with an empty list — NEVER a 502, NEVER a
+// "server down" banner (the hub falls back to its built-in AAA vault).
 import { NextResponse } from 'next/server'
+import fs from 'node:fs'
+import path from 'node:path'
 import { clientKey, rateLimit, tooMany } from '@/lib/server/security'
 
 export const runtime = 'nodejs'
@@ -13,6 +18,16 @@ export const dynamic = 'force-dynamic'
 
 const FEED = 'https://gamemonetize.com/rss.xml' // the .com host serves the real ArrayOfRSSViewModel feed
 const TTL = 30 * 60 * 1000
+
+/* disk snapshot — lives beside the other mirror catalogs, survives restarts */
+const SNAPSHOT = (() => {
+  const cwd = process.cwd()
+  if (cwd.includes(`${path.sep}.next${path.sep}standalone`)) {
+    const proj = path.resolve(cwd, '..', '..')
+    if (fs.existsSync(path.join(proj, 'mirror'))) return path.join(proj, 'mirror', 'webgames-cache.json')
+  }
+  return path.join(cwd, 'mirror', 'webgames-cache.json')
+})()
 
 interface WebGame {
   id: string
@@ -47,6 +62,22 @@ function tag(block: string, name: string): string {
   return m ? decode(m[1]) : ''
 }
 
+function readSnapshot(): WebGame[] {
+  try {
+    const raw = JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8')) as { games?: WebGame[] }
+    return Array.isArray(raw.games) ? raw.games : []
+  } catch { return [] }
+}
+
+function writeSnapshot(games: WebGame[]) {
+  try {
+    fs.mkdirSync(path.dirname(SNAPSHOT), { recursive: true })
+    const tmp = `${SNAPSHOT}.tmp`
+    fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), total: games.length, games }))
+    fs.renameSync(tmp, SNAPSHOT)
+  } catch { /* read-only fs / full disk — memory cache still covers us */ }
+}
+
 async function loadFeed(): Promise<CacheEntry> {
   try {
     const res = await fetch(FEED, {
@@ -78,17 +109,22 @@ async function loadFeed(): Promise<CacheEntry> {
       games.push({ id, title, thumb: `https://img.gamemonetize.com/${id}/512x384.jpg`, url: link, width, height, category, description })
       if (games.length >= 2000) break
     }
+    if (games.length) writeSnapshot(games) // always-on v2 — persist for offline restarts
     return { at: Date.now(), games }
   } catch (e) {
-    return { at: Date.now(), games: cache.games, error: e instanceof Error ? e.message : 'feed fetch failed' }
+    /* feed down → fall back to the disk snapshot (fresh or ancient, it plays) */
+    const snap = readSnapshot()
+    return { at: Date.now(), games: cache.games.length ? cache.games : snap, error: snap.length ? undefined : e instanceof Error ? e.message : 'feed fetch failed' }
   }
 }
 
 export async function GET(req: Request) {
-  const gate = rateLimit(clientKey(req, 'webgames'), 60, 60_000)
+  /* deploy-refix 3: 60 → 300 — the hub pages the catalog (?limit=120&page=N)
+   * and every visitor shares the gateway IP bucket; cached JSON is cheap. */
+  const gate = rateLimit(clientKey(req, 'webgames'), 300, 60_000)
   if (!gate.ok) return tooMany(gate.retryAfter)
 
-  if (Date.now() - cache.at > TTL) {
+  if (Date.now() - cache.at > TTL || !cache.games.length) {
     if (!pending) {
       pending = loadFeed().then((r) => {
         Object.assign(cache, r)
@@ -97,8 +133,11 @@ export async function GET(req: Request) {
       })
     }
     const r = await pending
+    /* ALWAYS-ON v2 — never 502. Snapshot or memory cache covers the feed;
+     * worst case (no data at all) we answer ok:true with an empty list and
+     * the hub quietly falls back to its built-in vault. NO error banners. */
     if (!r.games.length) {
-      return NextResponse.json({ ok: false, error: 'The web-game catalog feed is unreachable right now — the built-in list still works.', games: [] }, { status: 502 })
+      return NextResponse.json({ ok: true, total: 0, totalAll: 0, page: 1, hasMore: false, categories: [], games: [], degraded: true })
     }
   }
 
