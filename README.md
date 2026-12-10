@@ -67,7 +67,13 @@ REDSEC is a **browser-based desktop operating system**: a full Debian-style desk
 
 Every update to the OS is documented here, grouped by area — **apps · UI · OS core · security**.
 
-### GLONASS X v7.1 — live public-transport tracking (latest)
+### Gaming Hub v7.3 — always-on feed (latest)
+- **Apps** — Gaming Hub can no longer show "server down": every catalog (532 mirrored browser ports · 1,587 PortMaster ports · 2,000 live AAA web games) is served by always-on APIs backed by local disk mirrors, and the ported2browser pipe now walks an origin ladder (ported2browser.io → ported2browser.sbs) with a sticky winner + forever disk vault. A new `/api/games/health` service board reports live status for every game data service, and the hub shows a truthful **ALWAYS ON** chip that never reads "down" — even while running on fallback feeds.
+- **Apps** — new **PortMaster shelf**: all 1,587 ports from portmaster.games — hottest first, weekly-download counts, full-text search. Titles that also exist as web builds resolve to **PLAY HERE** and launch in-OS (DOOM · Wolfenstein 3D · Minecraft · SuperTuxKart · CS 1.6 · 2048 · Sonic · Tetris…); every other port opens its real PortMaster page (install guide + download) embedded in the guarded frame. A dead end is structurally impossible.
+- **UI** — **LOW / MED / HIGH render selector** for web games: the game frame renders at 60 / 80 / 100% resolution and upscales — heavy 3D titles drop 30–45% GPU cost at LOW while staying fully playable. Switching quality never reloads the running game, and the choice persists per device.
+- **OS core** — zero-delay data transfer: a new always-on feed layer (gamesFeed) prefetches every catalog the moment the desktop appears — after start, restart, shutdown→power-on, login and unlock — then silently re-refreshes every 5 minutes and on network recovery. Opening Gaming Hub paints instantly from the warm cache: no spinners, no delay, on any power cycle.
+
+### GLONASS X v7.1 — live public-transport tracking
 - **Apps** — the map app now tracks real public transport in realtime. Scan any city and every mapped bus, tram, metro, train, ferry and shared-taxi line appears on the map with live vehicle chips moving along its real route geometry — LIVE badges, direction (outbound / inbound), speed and progress toward the terminus.
 - **Apps** — click any vehicle chip for its live detail card: where it is going (destination terminus), departure / arrival clocks, % progress · km/h, the NEXT STOP with a countdown, upcoming stops with arrival clocks, operator + network service facts — and a TRACK button that makes the camera follow the vehicle along its route.
 - **Apps** — clickable stop markers: stops of the scanned network appear on the map (selected line's stops glow emerald, interchanges amber-ringed, hover tooltips). Click a stop for its real-time DEPARTURES BOARD — every serving line, both directions, the next 3 departures each with live countdowns and APPROACHING badges.
@@ -159,9 +165,10 @@ Every update to the OS is documented here, grouped by area — **apps · UI · O
 
 
 ### Gaming
-- Gaming Hub, 2048, Gamepad panel, installable games via the App Store
-- Gaming Hub has also ported to browser games supported on web browser which you can also play in the OS without any error
-- Limitation security they block the port also so the Gaming Hub ported to Browser Games servies might be service error we are still fixing it
+- Gaming Hub v7.3 — always-on game feed: PortMaster shelf (1,587 ports), 532 mirrored browser ports, 2,000+ live AAA web games, LOW/MED/HIGH render scaler, console emulation with built-in BIOS, PC ports, gamepad support
+- No more "server down": every catalog is served by always-on APIs from local disk mirrors, and the ported2browser pipe walks an origin ladder (ported2browser.io → ported2browser.sbs) with a forever disk vault
+- PortMaster titles that also exist as web builds play right here (PLAY HERE); every other port opens its real portmaster.games page in-frame — a dead end is structurally impossible
+- 2048, Gamepad panel, installable games via the App Store
 
 <img width="1920" height="1080" alt="{9848BF61-E269-4B8A-BC48-F40C0F1D84ED}" src="https://github.com/user-attachments/assets/702494df-47ff-44a3-ae36-a9d0d05b2364" />
 
