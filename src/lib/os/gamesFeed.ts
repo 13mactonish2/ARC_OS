@@ -1,12 +1,13 @@
-/* REDSEC OS — gamesFeed: the Gaming Hub's ALWAYS-ON data layer (v7.3).
+/* REDSEC OS — gamesFeed: the Gaming Hub's ALWAYS-ON data layer (v7.4).
  * One client-side singleton that owns every game catalog the hub needs and
  * makes the "server down" era impossible:
  *
  *   • WARM AT BOOT — the moment the OS reaches the desktop (after boot,
  *     restart, login, or shutdown→power-on) every catalog is prefetched in
- *     parallel: ported-games mirror, PortMaster ports, live AAA web feed and
- *     the service health board. Opening Gaming Hub paints INSTANTLY from this
- *     in-memory data — zero delay, zero spinners.
+ *     parallel: the Pizza Edition catalog (the user-designated portal,
+ *     pizzaedition.io), the live AAA web feed and the service health board.
+ *     Opening Gaming Hub paints INSTANTLY from this in-memory data — zero
+ *     delay, zero spinners.
  *   • ALWAYS REFRESH — the module watches the OS phase machine: every
  *     transition into 'desktop' (fresh start, restart cycle, lock/unlock)
  *     forces a background re-warm, so start / restart / shutdown always begin
@@ -21,13 +22,18 @@
 import { useOS } from './store'
 
 /* ---------------- row shapes (mirror the API responses) ---------------- */
-export interface PortedGameRow {
-  slug: string; name: string; desc: string; genre: string; embed: string
-  local: boolean; origUrl: string; shelves: string[]; collections: string[]; playUrl?: string
-}
-export interface PmGameRow {
-  slug: string; name: string; desc: string; genres: string[]; porter: string
-  rtr: boolean; downloads: number; weekly: number; updated: string; url: string
+export interface PizzaGameRow {
+  id: string
+  slug: string
+  title: string
+  category: string
+  cat2: string
+  tags: string[]
+  desc: string
+  controls: string
+  thumb: string
+  play: string
+  page: string
 }
 export interface WebGameRow {
   id: string; title: string; thumb: string; url: string
@@ -36,24 +42,21 @@ export interface WebGameRow {
 export interface GamesHealth {
   ok: boolean; alwaysOn: boolean; online: boolean; checkedAt: number
   services: {
-    catalog: { up: boolean; games: number; note: string }
-    portmaster: { up: boolean; games: number; note: string }
-    webgames: { up: boolean; games: number; note: string }
-    p2b: { up: boolean; origin: string; code: number; note: string }
+    pizza: { up: boolean; games?: number; origin?: string; code?: number; note: string }
+    webgames: { up: boolean; note: string }
   }
 }
 
 export interface FeedState {
-  ported: PortedGameRow[] | null
-  pm: PmGameRow[] | null
-  pmTotalAll: number
+  pizza: PizzaGameRow[] | null
+  pizzaTotalAll: number
   web: WebGameRow[] | null
   webTotalAll: number
   health: GamesHealth | null
   at: number
 }
 
-let state: FeedState = { ported: null, pm: null, pmTotalAll: 0, web: null, webTotalAll: 0, health: null, at: 0 }
+let state: FeedState = { pizza: null, pizzaTotalAll: 0, web: null, webTotalAll: 0, health: null, at: 0 }
 const listeners = new Set<(s: FeedState) => void>()
 let warming = false
 let initialized = false
@@ -78,20 +81,18 @@ async function jget<T>(url: string): Promise<T | null> {
 /* ---------------- warm: one parallel sweep of every catalog ---------------- */
 export async function warmGamesFeed(opts?: { force?: boolean }): Promise<void> {
   if (warming) return
-  const allFresh = state.ported && state.pm && state.web
+  const allFresh = state.pizza && state.web
   if (!opts?.force && allFresh && Date.now() - lastRefresh < 60_000) return
   warming = true
   try {
-    const [cat, pm, wg, health] = await Promise.all([
-      jget<{ ok?: boolean; games?: PortedGameRow[] }>('/api/games/catalog?limit=1200'),
-      jget<{ ok?: boolean; games?: PmGameRow[]; totalAll?: number }>('/api/games/portmaster?limit=600'),
+    const [pz, wg, health] = await Promise.all([
+      jget<{ ok?: boolean; games?: PizzaGameRow[]; totalAll?: number }>('/api/games/pizza?limit=400'),
       jget<{ ok?: boolean; games?: WebGameRow[]; totalAll?: number }>('/api/webgames?limit=300'),
       jget<GamesHealth>('/api/games/health'),
     ])
-    if (cat?.ok && Array.isArray(cat.games)) state.ported = cat.games
-    if (pm?.ok && Array.isArray(pm.games)) {
-      state.pm = pm.games
-      state.pmTotalAll = pm.totalAll || pm.games.length
+    if (pz?.ok && Array.isArray(pz.games)) {
+      state.pizza = pz.games
+      state.pizzaTotalAll = pz.totalAll || pz.games.length
     }
     if (wg?.ok && Array.isArray(wg.games)) {
       state.web = wg.games
